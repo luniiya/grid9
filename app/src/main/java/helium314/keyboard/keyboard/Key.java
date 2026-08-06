@@ -1132,40 +1132,53 @@ public class Key implements Comparable<Key> {
                         : label;
             }
 
-            // popupKeys
-            final String[] popupKeys = PopupKeysUtilsKt.createPopupKeysArray(popupSet, mKeyboardParams, label != null ? label : keySpec);
-            mPopupKeysColumnAndFlags = getPopupKeysColumnAndFlagsAndSetNullInArray(params, popupKeys);
-            final String[] finalPopupKeys = popupKeys == null ? null : PopupKeySpec.filterOutEmptyString(popupKeys);
-            if (finalPopupKeys != null) {
-                PopupKeySpec[] tempPopupKeys = new PopupKeySpec[finalPopupKeys.length];
-                boolean hasRepeatPopup = false;
-                for (int i = 0; i < finalPopupKeys.length; i++) {
-                    tempPopupKeys[i] = new PopupKeySpec(finalPopupKeys[i], needsToUpcase, localeForUpcasing);
-                    if (tempPopupKeys[i].mCode == KeyCode.KEY_REPEAT)
-                        hasRepeatPopup = true;
-                }
-                if (hasRepeatPopup) {
-                    mPopupKeys = null;
-                    actionFlags |= ACTION_FLAGS_IS_REPEATABLE;
+            // Detect T9 key early so we can skip popup/hint generation
+            int[] t9Codes = null;
+            if (mLabel != null && mLabel.length() == 1) {
+                t9Codes = T9Mapping.INSTANCE.getDirectionalCodes(mLabel.charAt(0));
+            }
+            mT9DirectionalCodes = t9Codes;
+            final boolean isT9 = t9Codes != null;
+
+            // popupKeys (skip for T9 keys)
+            if (!isT9) {
+                final String[] popupKeys = PopupKeysUtilsKt.createPopupKeysArray(popupSet, mKeyboardParams, label != null ? label : keySpec);
+                mPopupKeysColumnAndFlags = getPopupKeysColumnAndFlagsAndSetNullInArray(params, popupKeys);
+                final String[] finalPopupKeys = popupKeys == null ? null : PopupKeySpec.filterOutEmptyString(popupKeys);
+                if (finalPopupKeys != null) {
+                    PopupKeySpec[] tempPopupKeys = new PopupKeySpec[finalPopupKeys.length];
+                    boolean hasRepeatPopup = false;
+                    for (int i = 0; i < finalPopupKeys.length; i++) {
+                        tempPopupKeys[i] = new PopupKeySpec(finalPopupKeys[i], needsToUpcase, localeForUpcasing);
+                        if (tempPopupKeys[i].mCode == KeyCode.KEY_REPEAT)
+                            hasRepeatPopup = true;
+                    }
+                    if (hasRepeatPopup) {
+                        mPopupKeys = null;
+                        actionFlags |= ACTION_FLAGS_IS_REPEATABLE;
+                    } else {
+                        mPopupKeys = tempPopupKeys;
+                        actionFlags |= ACTION_FLAGS_ENABLE_LONG_PRESS;
+                    }
                 } else {
-                    mPopupKeys = tempPopupKeys;
-                    actionFlags |= ACTION_FLAGS_ENABLE_LONG_PRESS;
+                    mPopupKeys = null;
                 }
             } else {
                 mPopupKeys = null;
+                mPopupKeysColumnAndFlags = 0;
             }
 
-            // hint label
-            if ((mLabelFlags & LABEL_FLAGS_DISABLE_HINT_LABEL) != 0) {
-                mHintLabel = null;
-                mHintIconName = null;
-            } else {
+            // hint label (skip for T9 keys)
+            if (!isT9 && (mLabelFlags & LABEL_FLAGS_DISABLE_HINT_LABEL) == 0) {
                 // maybe also always null for comma and period keys
                 final String hintLabel = PopupKeysUtilsKt.getHintLabel(popupSet, params, keySpec);
                 mHintLabel = needsToUpcase
                         ? StringUtils.toTitleCaseOfKeyLabel(hintLabel, localeForUpcasing)
                         : hintLabel;
                 mHintIconName = mHintLabel != null ? null : PopupKeysUtilsKt.getHintIcon(popupSet, params, keySpec);
+            } else {
+                mHintLabel = null;
+                mHintIconName = null;
             }
 
             String outputText = KeySpecParser.getOutputText(keySpec, code);
@@ -1201,11 +1214,11 @@ public class Key implements Comparable<Key> {
             }
 
             // action flags don't need to be specified, they can be deduced from the key
-            if (mCode == Constants.CODE_SPACE
+            if (!isT9 && (mCode == Constants.CODE_SPACE
                     || mCode == KeyCode.LANGUAGE_SWITCH
-                    || (mCode == KeyCode.SYMBOL_ALPHA && !params.mId.getElement().isAlphabet())
-            )
+                    || (mCode == KeyCode.SYMBOL_ALPHA && !params.mId.getElement().isAlphabet()))) {
                 actionFlags |= ACTION_FLAGS_ENABLE_LONG_PRESS;
+            }
             if (mCode <= Constants.CODE_SPACE && mCode != KeyCode.MULTIPLE_CODE_POINTS && mIconName == null)
                 actionFlags |= ACTION_FLAGS_NO_KEY_PREVIEW;
             switch (mCode) {
@@ -1223,6 +1236,8 @@ public class Key implements Comparable<Key> {
             }
             if (mCode == KeyCode.SETTINGS || mCode == KeyCode.LANGUAGE_SWITCH)
                 actionFlags |= ACTION_FLAGS_ALT_CODE_WHILE_TYPING;
+            if (isT9)
+                actionFlags |= ACTION_FLAGS_NO_KEY_PREVIEW;
             mActionFlags = actionFlags;
 
             final int altCodeInAttr; // settings and language switch keys have alt code space, all others nothing
@@ -1240,12 +1255,6 @@ public class Key implements Comparable<Key> {
             // could be used e.g. for having a color gradient on key color
             mKeyVisualAttributes = null;
             mEnabled = true;
-            // T9 directional codes: auto-detect from label
-            int[] t9Codes = null;
-            if (mLabel != null && mLabel.length() == 1) {
-                t9Codes = T9Mapping.INSTANCE.getDirectionalCodes(mLabel.charAt(0));
-            }
-            mT9DirectionalCodes = t9Codes;
         }
 
         /** constructor for emoji parser */

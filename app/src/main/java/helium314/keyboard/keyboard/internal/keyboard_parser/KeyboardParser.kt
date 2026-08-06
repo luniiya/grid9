@@ -86,6 +86,20 @@ class KeyboardParser(private val params: KeyboardParams, private val context: Co
                 row.forEach { it.mHeight *= if (i == keysInRows.lastIndex) bottomRowScale else otherRowScale }
             }
         }
+        // T9: make keys square (height = width) and add visible gaps
+        if (params.mId.subtype.mainLayoutName == "t9") {
+            val aspectRatio = params.mBaseWidth.toFloat() / params.mBaseHeight
+            keysInRows.forEach { row ->
+                row.forEach { key ->
+                    if (!key.isSpacer) {
+                        key.mHeight = key.mWidth * aspectRatio * 0.9f // slightly shorter for spacing
+                    }
+                }
+            }
+            // increase gaps for visible borders
+            params.mRelativeHorizontalGap = 0.03f
+            params.mRelativeVerticalGap = 0.03f
+        }
 
         return keysInRows
     }
