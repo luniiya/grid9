@@ -11,7 +11,7 @@ android {
     compileSdk = 37
 
     defaultConfig {
-        applicationId = "helium314.keyboard"
+        applicationId = "grid9.keyboard"
         minSdk = 23
         targetSdk = 36
         versionCode = 4006
@@ -43,7 +43,8 @@ android {
             isJniDebuggable = false
             applicationIdSuffix = ".debug"
         }
-        create("runTests") { // build variant for running tests on CI that skips tests known to fail
+        create("runTests") {
+            namespace = "helium314.keyboard.latin"
             isMinifyEnabled = false
             isJniDebuggable = false
         }
@@ -66,7 +67,7 @@ android {
             }
             variant.outputs.forEach { output ->
                 if (output is com.android.build.api.variant.impl.VariantOutputImpl) {
-                    output.outputFileName = "HeliBoard_${defaultConfig.versionName}-${variant.buildType}.apk"
+                    output.outputFileName = "grid9_${defaultConfig.versionName}-${variant.buildType}.apk"
                 }
             }
         }
