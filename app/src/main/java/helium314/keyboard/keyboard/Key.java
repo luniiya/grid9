@@ -19,6 +19,7 @@ import helium314.keyboard.keyboard.internal.KeyboardParams;
 import helium314.keyboard.keyboard.internal.PopupKeySpec;
 import helium314.keyboard.keyboard.internal.keyboard_parser.floris.KeyCode;
 import helium314.keyboard.keyboard.internal.keyboard_parser.floris.PopupSet;
+import helium314.keyboard.keyboard.internal.keyboard_parser.floris.T9Mapping;
 import helium314.keyboard.latin.common.Constants;
 import helium314.keyboard.latin.common.StringUtils;
 import helium314.keyboard.latin.utils.PopupKeysUtilsKt;
@@ -41,6 +42,9 @@ public class Key implements Comparable<Key> {
      * The key code (unicode or custom code) that this key generates.
      */
     private final int mCode;
+
+    /** T9 directional codes: [up, down, left, right]. null if not a T9 key */
+    @Nullable private final int[] mT9DirectionalCodes;
 
     /** Label to display */
     private final String mLabel;
@@ -220,6 +224,7 @@ public class Key implements Comparable<Key> {
         mY = y;
         mHitBox.set(x, y, x + width + 1, y + height);
         mKeyVisualAttributes = null;
+        mT9DirectionalCodes = null;
 
         mHashCode = computeHashCode(this);
     }
@@ -254,6 +259,7 @@ public class Key implements Comparable<Key> {
         mActionFlags = key.mActionFlags;
         mKeyVisualAttributes = key.mKeyVisualAttributes;
         mOptionalAttributes = key.mOptionalAttributes;
+        mT9DirectionalCodes = key.mT9DirectionalCodes;
         mHashCode = key.mHashCode;
         // Key state.
         mPressed = key.mPressed;
@@ -284,6 +290,7 @@ public class Key implements Comparable<Key> {
         mKeyVisualAttributes = key.mKeyVisualAttributes;
         mOptionalAttributes = outputText == null ? null
                 : Key.OptionalAttributes.newInstance(outputText, KeyCode.NOT_SPECIFIED, null, 0, 0);
+        mT9DirectionalCodes = key.mT9DirectionalCodes;
         mHashCode = key.mHashCode;
         // Key state.
         mPressed = key.mPressed;
@@ -306,6 +313,7 @@ public class Key implements Comparable<Key> {
         mKeyVisualAttributes = keyParams.mKeyVisualAttributes;
         mOptionalAttributes = keyParams.mOptionalAttributes;
         mEnabled = keyParams.mEnabled;
+        mT9DirectionalCodes = keyParams.mT9DirectionalCodes;
 
         // stuff to create
 
@@ -352,6 +360,7 @@ public class Key implements Comparable<Key> {
             mActionFlags = key.mActionFlags;
         mKeyVisualAttributes = key.mKeyVisualAttributes;
         mOptionalAttributes = key.mOptionalAttributes;
+        mT9DirectionalCodes = key.mT9DirectionalCodes;
         mHashCode = key.mHashCode;
         // Key state.
         mPressed = key.mPressed;
@@ -954,6 +963,15 @@ public class Key implements Comparable<Key> {
         return mBackgroundType == BACKGROUND_TYPE_FUNCTIONAL;
     }
 
+    public final boolean isT9Key() {
+        return mT9DirectionalCodes != null;
+    }
+
+    @Nullable
+    public int[] getT9DirectionalCodes() {
+        return mT9DirectionalCodes;
+    }
+
     @Nullable private static String getDisabledIconName(@NonNull final String iconName) {
         if (iconName.equals(ToolbarUtilsKt.getToolbarKeyStrings().get(ToolbarKey.VOICE)))
             return KeyboardIconsSet.NAME_SHORTCUT_KEY_DISABLED;
@@ -1004,6 +1022,7 @@ public class Key implements Comparable<Key> {
         @Nullable public final KeyVisualAttributes mKeyVisualAttributes;
         @Nullable final OptionalAttributes mOptionalAttributes;
         public final boolean mEnabled;
+        @Nullable public final int[] mT9DirectionalCodes; // [up, down, left, right] codes
 
         public static KeyParams newSpacer(final KeyboardParams params, final float width) {
             final KeyParams spacer = new KeyParams(params);
@@ -1221,6 +1240,12 @@ public class Key implements Comparable<Key> {
             // could be used e.g. for having a color gradient on key color
             mKeyVisualAttributes = null;
             mEnabled = true;
+            // T9 directional codes: auto-detect from label
+            int[] t9Codes = null;
+            if (mLabel != null && mLabel.length() == 1) {
+                t9Codes = T9Mapping.INSTANCE.getDirectionalCodes(mLabel.charAt(0));
+            }
+            mT9DirectionalCodes = t9Codes;
         }
 
         /** constructor for emoji parser */
@@ -1263,6 +1288,7 @@ public class Key implements Comparable<Key> {
             mIconName = null;
             mKeyVisualAttributes = null;
             mHintIconName = null;
+            mT9DirectionalCodes = null;
         }
 
         /** constructor for a spacer whose size MUST be determined using setDimensionsFromRelativeSize */
@@ -1283,6 +1309,7 @@ public class Key implements Comparable<Key> {
             mLabelFlags = LABEL_FLAGS_FONT_NORMAL;
             mEnabled = true;
             mHintIconName = null;
+            mT9DirectionalCodes = null;
         }
 
         public KeyParams(final KeyParams keyParams) {
@@ -1308,6 +1335,7 @@ public class Key implements Comparable<Key> {
             mActionFlags = keyParams.mActionFlags;
             mKeyVisualAttributes = keyParams.mKeyVisualAttributes;
             mOptionalAttributes = keyParams.mOptionalAttributes;
+            mT9DirectionalCodes = keyParams.mT9DirectionalCodes;
         }
     }
 }

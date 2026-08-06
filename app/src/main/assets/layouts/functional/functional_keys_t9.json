@@ -1,0 +1,10 @@
+[
+  [
+    { "label": "symbol_alpha", "width": 0.1 },
+    { "type": "placeholder" },
+    { "label": "space", "width": 0.6 },
+    { "type": "placeholder" },
+    { "$": "keyboard_state_selector", "emojiKeyEnabled": { "$": "keyboard_state_selector", "alphabet": { "label": "emoji" }}},
+    { "label": "action", "width": 0.1 }
+  ]
+]

@@ -28,7 +28,7 @@ object Defaults {
 
     // must correspond to a file name
     val LayoutType.default get() = when (this) {
-        LayoutType.MAIN -> "qwerty"
+        LayoutType.MAIN -> "t9"
         LayoutType.SYMBOLS -> "symbols"
         LayoutType.MORE_SYMBOLS -> "symbols_shifted"
         LayoutType.FUNCTIONAL -> if (Settings.getInstance().isTablet) "functional_keys_tablet" else "functional_keys"

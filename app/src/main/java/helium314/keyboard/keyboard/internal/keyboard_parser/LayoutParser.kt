@@ -48,6 +48,14 @@ object LayoutParser {
         }
     }
 
+    fun parseT9FunctionalLayout(params: KeyboardParams, context: Context): MutableList<MutableList<KeyData>> {
+        val content = LayoutUtils.getContent(LayoutType.FUNCTIONAL, "functional_keys_t9", context)
+        val florisKeyData = parseJsonString(content, false)
+        return florisKeyData.mapNotNullTo(mutableListOf()) { row ->
+            row.mapNotNullTo(mutableListOf()) { it.compute(params) }
+        }
+    }
+
     /**
      *  Parse for json layout files as used in FlorisBoard, see floris directory for classes taken from FlorisBoard.
      *  Some differences to the FlorisBoard keys:

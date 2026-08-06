@@ -714,7 +714,7 @@ public final class PointerTracker implements PointerTrackerQueue.Element,
         mIsAllowedDraggingFinger = sParams.mKeySelectionByDraggingFinger
                 || (key != null && key.isModifier())
                 || mKeyDetector.alwaysAllowsKeySelectionByDraggingFinger();
-        if (key != null && isSwiper(key.getCode()) && !sInGesture) {
+        if (key != null && (isSwiper(key.getCode()) || isT9Swiper(key)) && !sInGesture) {
             mKeySwipeAllowed = true;
             sInKeySwipe = true;
         }
@@ -771,6 +771,10 @@ public final class PointerTracker implements PointerTrackerQueue.Element,
             case KeyCode.DELETE -> sv.mDeleteSwipeEnabled;
             default -> false;
         };
+    }
+
+    private boolean isT9Swiper(final Key key) {
+        return key != null && key.isT9Key();
     }
 
     private void onGestureMoveEvent(final int x, final int y, final long eventTime,
@@ -989,6 +993,40 @@ public final class PointerTracker implements PointerTrackerQueue.Element,
                 mStartX += steps * sPointerStep;
                 sListener.onMoveDeletePointer(steps);
             }
+        } else if (isT9Swiper(getKey())) {
+            onT9KeySwipe(getKey(), x, y, eventTime);
+        }
+    }
+
+    private void onT9KeySwipe(final Key key, final int x, final int y, final long eventTime) {
+        final int[] codes = key.getT9DirectionalCodes();
+        if (codes == null) return;
+        final int fastTypingTimeout = 2 * Settings.getValues().mKeyLongpressTimeout / 3;
+        if (SystemClock.elapsedRealtime() < mStartTime + fastTypingTimeout && sTypingTimeRecorder.isInFastTyping(eventTime))
+            return;
+        int dX = x - mStartX;
+        int dY = y - mStartY;
+        int stepsX = dX / sPointerStep;
+        int stepsY = dY / sPointerStep;
+
+        // Direction locking: once a direction is chosen, stay locked to it
+        if (!mInHorizontalSwipe && !mInVerticalSwipe) {
+            if (abs(dX) > abs(dY) && abs(stepsX) > 0) {
+                mInHorizontalSwipe = true;
+                sTimerProxy.cancelKeyTimersOf(this);
+                // Send appropriate left/right code immediately
+                int code = (dX > 0) ? codes[3] : codes[2]; // right=idx3, left=idx2
+                if (code != KeyCode.NOT_SPECIFIED) {
+                    sListener.onCodeInput(code, x, y, false);
+                }
+            } else if (abs(dY) > abs(dX) && abs(stepsY) > 0) {
+                mInVerticalSwipe = true;
+                sTimerProxy.cancelKeyTimersOf(this);
+                int code = (dY > 0) ? codes[1] : codes[0]; // down=idx1, up=idx0
+                if (code != KeyCode.NOT_SPECIFIED) {
+                    sListener.onCodeInput(code, x, y, false);
+                }
+            }
         }
     }
 
@@ -1109,6 +1147,11 @@ public final class PointerTracker implements PointerTrackerQueue.Element,
             if (mInHorizontalSwipe || mInVerticalSwipe) {
                 mInHorizontalSwipe = false;
                 mInVerticalSwipe = false;
+                if (currentKey != null && currentKey.isT9Key()) {
+                    // T9 key swipe: consume, nothing more to do
+                    callListenerOnRelease(currentKey, currentKey.getCode(), false);
+                    return;
+                }
                 sListener.onEndSpaceSwipe();
                 return;
             }
