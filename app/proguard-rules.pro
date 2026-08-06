@@ -12,3 +12,6 @@
 # after upgrading to gradle 8, stack traces contain "unknown source"
 -keepattributes SourceFile,LineNumberTable
 -dontobfuscate
+
+# suppress warnings for optional window extensions (foldable devices)
+-dontwarn androidx.window.**
