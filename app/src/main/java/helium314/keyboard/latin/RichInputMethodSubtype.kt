@@ -36,7 +36,7 @@ class RichInputMethodSubtype private constructor(val rawSubtype: InputMethodSubt
 
     val isNoLanguage: Boolean get() = SubtypeLocaleUtils.NO_LANGUAGE == locale.language
 
-    val mainLayoutName: String get() = layouts[LayoutType.MAIN] ?: "qwerty"
+    val mainLayoutName: String get() = layouts[LayoutType.MAIN] ?: "t9"
 
     /** layout names for this subtype by LayoutType */
     val layouts = LayoutType.getLayoutMap(getExtraValueOf(KEYBOARD_LAYOUT_SET) ?: "")

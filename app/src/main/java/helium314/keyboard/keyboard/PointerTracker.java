@@ -29,6 +29,7 @@ import helium314.keyboard.keyboard.internal.PointerTrackerQueue;
 import helium314.keyboard.keyboard.internal.TimerProxy;
 import helium314.keyboard.keyboard.internal.TypingTimeRecorder;
 import helium314.keyboard.keyboard.internal.keyboard_parser.floris.KeyCode;
+import helium314.keyboard.keyboard.internal.keyboard_parser.floris.T9Mapping;
 import helium314.keyboard.latin.R;
 import helium314.keyboard.latin.common.Constants;
 import helium314.keyboard.latin.common.CoordinateUtils;
@@ -998,7 +999,8 @@ public final class PointerTracker implements PointerTrackerQueue.Element,
         }
     }
 
-    private void onT9KeySwipe(final Key key, final int x, final int y, final long eventTime) {
+    private void onT9KeySwipe(@Nullable final Key key, final int x, final int y, final long eventTime) {
+        if (key == null) return;
         final int[] codes = key.getT9DirectionalCodes();
         if (codes == null) return;
         final int fastTypingTimeout = 2 * Settings.getValues().mKeyLongpressTimeout / 3;
@@ -1015,14 +1017,20 @@ public final class PointerTracker implements PointerTrackerQueue.Element,
                 mInHorizontalSwipe = true;
                 sTimerProxy.cancelKeyTimersOf(this);
                 // Send appropriate left/right code immediately
-                int code = (dX > 0) ? codes[3] : codes[2]; // right=idx3, left=idx2
+                final boolean isRight = dX > 0;
+                int code = isRight ? codes[3] : codes[2]; // right=idx3, left=idx2
+                key.setActiveT9SwipeDirection(isRight ? 3 : 2);
+                sDrawingProxy.onKeyPressed(key, false); // redraw to show the direction indicator
                 if (code != KeyCode.NOT_SPECIFIED) {
                     sListener.onCodeInput(code, x, y, false);
                 }
             } else if (abs(dY) > abs(dX) && abs(stepsY) > 0) {
                 mInVerticalSwipe = true;
                 sTimerProxy.cancelKeyTimersOf(this);
-                int code = (dY > 0) ? codes[1] : codes[0]; // down=idx1, up=idx0
+                final boolean isDown = dY > 0;
+                int code = isDown ? codes[1] : codes[0]; // down=idx1, up=idx0
+                key.setActiveT9SwipeDirection(isDown ? 1 : 0);
+                sDrawingProxy.onKeyPressed(key, false); // redraw to show the direction indicator
                 if (code != KeyCode.NOT_SPECIFIED) {
                     sListener.onCodeInput(code, x, y, false);
                 }
@@ -1350,7 +1358,12 @@ public final class PointerTracker implements PointerTrackerQueue.Element,
             return;
         }
 
-        final int code = key.getCode();
+        // T9 keys may tap to something other than their own digit (e.g. a letter), with the
+        // digit itself reachable via swipe instead - see T9Mapping.getCenterCode.
+        final String label = key.getLabel();
+        final int code = (key.isT9Key() && label != null && label.length() == 1)
+                ? T9Mapping.INSTANCE.getCenterCode(label.charAt(0))
+                : key.getCode();
         callListenerOnCodeInput(key, code, x, y, eventTime, false);
         callListenerOnRelease(key, code, false);
     }

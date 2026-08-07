@@ -7,6 +7,8 @@
 package helium314.keyboard.keyboard.internal;
 
 import android.content.Context;
+import android.graphics.Canvas;
+import android.graphics.Paint;
 import android.graphics.Rect;
 import android.graphics.drawable.Drawable;
 import android.text.TextPaint;
@@ -18,6 +20,7 @@ import android.widget.TextView;
 
 import helium314.keyboard.keyboard.Key;
 import helium314.keyboard.keyboard.KeyboardTypeface;
+import helium314.keyboard.keyboard.internal.keyboard_parser.floris.T9Mapping;
 import helium314.keyboard.latin.R;
 import helium314.keyboard.latin.common.StringUtilsKt;
 import helium314.keyboard.latin.settings.Settings;
@@ -34,6 +37,14 @@ public class KeyPreviewView extends TextView {
     private final Rect mBackgroundPadding = new Rect();
     private static final HashSet<String> sNoScaleXTextSet = new HashSet<>();
 
+    // T9 cross-layout preview: each of the 5 positions is drawn individually, anchored with an
+    // offset from the circle's center, instead of relying on TextView's multi-line text flow.
+    // All 5 use the exact same paint - no distinction in color/size between the digit and letters.
+    private boolean mIsT9Cross = false;
+    private char mT9Up, mT9Left, mT9Center, mT9Right;
+    private String mT9Digit = "";
+    private final Paint mT9Paint = new Paint(Paint.ANTI_ALIAS_FLAG);
+
     public KeyPreviewView(final Context context, final AttributeSet attrs) {
         this(context, attrs, 0);
     }
@@ -41,9 +52,16 @@ public class KeyPreviewView extends TextView {
     public KeyPreviewView(final Context context, final AttributeSet attrs, final int defStyleAttr) {
         super(context, attrs, defStyleAttr);
         setGravity(Gravity.CENTER);
+        mT9Paint.setTextAlign(Paint.Align.CENTER);
     }
 
     public void setPreviewVisual(final Key key, final KeyboardIconsSet iconsSet, final KeyDrawParams drawParams) {
+        if (key.isT9Prototyped()) {
+            setT9CrossPreview(key, drawParams);
+            return;
+        }
+        mIsT9Cross = false;
+
         // What we show as preview should match what we show on a key top in onDraw().
         if (key.getIconName() != null) {
             setCompoundDrawables(key.getPreviewIcon(iconsSet), null, null, null);
@@ -60,6 +78,51 @@ public class KeyPreviewView extends TextView {
         setTextAndScaleX(key.getPreviewLabel());
     }
 
+    /** Sets up the 5 individually-positioned characters for the T9 cross-layout preview. Actual
+     *  drawing happens in {@link #onDraw}, since each position needs its own anchor point on the
+     *  circle rather than flowing as text. */
+    private void setT9CrossPreview(final Key key, final KeyDrawParams drawParams) {
+        mIsT9Cross = true;
+        setCompoundDrawables(null, null, null, null);
+        setText(null); // nothing for the normal TextView draw path to show
+
+        final String label = key.getLabel();
+        final char digit = label.charAt(0);
+        final int[] dirs = key.getT9DirectionalCodes(); // [up, down, left, right]
+        final int centerCode = T9Mapping.INSTANCE.getCenterCode(digit);
+        mT9Up = Character.toUpperCase((char) dirs[0]);
+        mT9Left = Character.toUpperCase((char) dirs[2]);
+        mT9Right = Character.toUpperCase((char) dirs[3]);
+        mT9Center = Character.isLetter(centerCode) ? Character.toUpperCase((char) centerCode) : digit;
+        mT9Digit = label;
+
+        final float fontMultiplier = Settings.getValues().mFontSizeMultiplier;
+        mT9Paint.setTypeface(key.selectPreviewTypeface(drawParams));
+        mT9Paint.setColor(drawParams.mPreviewTextColor);
+        mT9Paint.setTextSize(key.selectTextSize(drawParams) * fontMultiplier * 0.55f);
+    }
+
+    @Override
+    protected void onDraw(final Canvas canvas) {
+        super.onDraw(canvas);
+        if (!mIsT9Cross) return;
+
+        final float cx = getWidth() / 2f;
+        final float cy = getHeight() / 2f;
+        final float radius = Math.min(getWidth(), getHeight()) / 2f;
+        // push close to the circle's edge, just enough margin for the glyph itself to clear it
+        final float sideOffset = radius * 0.68f;
+        final float upOffset = radius * 0.68f;
+        final float digitOffset = radius * 0.68f;
+
+        final float halfHeight = -(mT9Paint.ascent() + mT9Paint.descent()) / 2f;
+        canvas.drawText(String.valueOf(mT9Up), cx, cy - upOffset + halfHeight, mT9Paint);
+        canvas.drawText(String.valueOf(mT9Left), cx - sideOffset, cy + halfHeight, mT9Paint);
+        canvas.drawText(String.valueOf(mT9Center), cx, cy + halfHeight, mT9Paint);
+        canvas.drawText(String.valueOf(mT9Right), cx + sideOffset, cy + halfHeight, mT9Paint);
+        canvas.drawText(mT9Digit, cx, cy + digitOffset + halfHeight, mT9Paint);
+    }
+
     private void setTextAndScaleX(final String text) {
         setTextScaleX(1.0f);
         setText(text);
@@ -67,6 +130,12 @@ public class KeyPreviewView extends TextView {
             return;
         }
         if (StringUtilsKt.isEmoji(text)) {
+            sNoScaleXTextSet.add(text);
+            return;
+        }
+        if (text != null && text.contains("\n")) {
+            // multi-line content (e.g. T9 cross-layout preview): the width measurement below
+            // assumes a single line and would squish this incorrectly, so skip it.
             sNoScaleXTextSet.add(text);
             return;
         }

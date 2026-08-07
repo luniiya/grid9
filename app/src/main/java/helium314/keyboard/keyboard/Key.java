@@ -190,6 +190,11 @@ public class Key implements Comparable<Key> {
 
     /** The current pressed state of this key */
     private boolean mPressed;
+    /** For a T9 key: which swipe direction is currently locked in during an active swipe gesture
+     *  (matches getT9DirectionalCodes() indices: 0=up, 1=down, 2=left, 3=right), or NONE. Used to
+     *  live-highlight the corresponding quadrant of the key while swiping. */
+    public static final int T9_SWIPE_DIRECTION_NONE = -1;
+    private int mActiveT9SwipeDirection = T9_SWIPE_DIRECTION_NONE;
     /** Key is enabled and responds on press */
     private boolean mEnabled;
     /** Key is locked (appears permanently pressed) */
@@ -615,6 +620,15 @@ public class Key implements Comparable<Key> {
         return hasLabelsInPopupKeys() ? params.mLabelSize : params.mLetterSize;
     }
 
+    /** Whether this key is part of the current T9 UX prototype (key '1' only, for now). */
+    public final boolean isT9Prototyped() {
+        return isT9Key() && mLabel != null && mLabel.length() == 1
+                && T9Mapping.INSTANCE.isPrototyped(mLabel.charAt(0));
+    }
+
+    // Note: for a T9-prototyped key, the preview bubble content is NOT built from this label -
+    // KeyPreviewView.setT9CrossPreview draws each of the 5 positions (up/left/center/right/digit)
+    // individually anchored on the circle, computed directly from T9Mapping. See isT9Prototyped().
     public final String getPreviewLabel() {
         return isShiftedLetterActivated() ? mHintLabel : mLabel;
     }
@@ -851,6 +865,15 @@ public class Key implements Comparable<Key> {
      */
     public void onReleased() {
         mPressed = false;
+        mActiveT9SwipeDirection = T9_SWIPE_DIRECTION_NONE;
+    }
+
+    public int getActiveT9SwipeDirection() {
+        return mActiveT9SwipeDirection;
+    }
+
+    public void setActiveT9SwipeDirection(final int direction) {
+        mActiveT9SwipeDirection = direction;
     }
 
     public final boolean isEnabled() {
@@ -1236,7 +1259,12 @@ public class Key implements Comparable<Key> {
             }
             if (mCode == KeyCode.SETTINGS || mCode == KeyCode.LANGUAGE_SWITCH)
                 actionFlags |= ACTION_FLAGS_ALT_CODE_WHILE_TYPING;
-            if (isT9)
+            // Only the prototyped T9 key (currently just '1') gets a preview - it shows the
+            // cross-shaped swipe layout while held (see getPreviewLabel()). Every other T9 key
+            // keeps no preview, same as before this prototype (nothing meaningful to show yet).
+            final boolean isT9PreviewPrototyped = isT9 && mLabel != null && mLabel.length() == 1
+                    && T9Mapping.INSTANCE.isPrototyped(mLabel.charAt(0));
+            if (isT9 && !isT9PreviewPrototyped)
                 actionFlags |= ACTION_FLAGS_NO_KEY_PREVIEW;
             mActionFlags = actionFlags;
 

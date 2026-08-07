@@ -15,6 +15,7 @@ import android.graphics.Canvas;
 import android.graphics.Color;
 import android.graphics.Paint;
 import android.graphics.Paint.Align;
+import android.graphics.Path;
 import android.graphics.PorterDuff;
 import android.graphics.Rect;
 import android.graphics.Typeface;
@@ -31,6 +32,7 @@ import helium314.keyboard.keyboard.emoji.EmojiPageKeyboardView;
 import helium314.keyboard.keyboard.internal.KeyDrawParams;
 import helium314.keyboard.keyboard.internal.KeyVisualAttributes;
 import helium314.keyboard.keyboard.internal.keyboard_parser.floris.KeyCode;
+import helium314.keyboard.keyboard.internal.keyboard_parser.floris.T9Mapping;
 import helium314.keyboard.latin.R;
 import helium314.keyboard.latin.common.ColorType;
 import helium314.keyboard.latin.common.Colors;
@@ -344,6 +346,7 @@ public class KeyboardView extends View {
                     mKeyBackground, mFunctionalKeyBackground, mSpacebarBackground, mActionKeyBackground);
             onDrawKeyBackground(key, canvas, background);
         }
+        drawT9SwipeIndicator(key, canvas, paint);
         onDrawKeyTopVisuals(key, canvas, paint, params);
 
         canvas.translate(-keyDrawX, -keyDrawY);
@@ -375,6 +378,32 @@ public class KeyboardView extends View {
         canvas.translate(-bgX, -bgY);
     }
 
+    /**
+     * Live feedback while actively swiping a T9 key: fills the triangular quadrant of the key
+     * (of the 4 formed by its corner-to-corner diagonals) that matches the locked-in swipe
+     * direction, so the user can see which direction registered before releasing.
+     */
+    private void drawT9SwipeIndicator(@NonNull final Key key, @NonNull final Canvas canvas, @NonNull final Paint paint) {
+        if (!key.isT9Prototyped()) return;
+        final int direction = key.getActiveT9SwipeDirection();
+        if (direction == Key.T9_SWIPE_DIRECTION_NONE) return;
+        final float w = key.getDrawWidth();
+        final float h = key.getHeight();
+        final Path path = new Path();
+        switch (direction) {
+            case 0 -> { path.moveTo(0, 0); path.lineTo(w, 0); path.lineTo(w / 2f, h / 2f); } // up
+            case 1 -> { path.moveTo(0, h); path.lineTo(w, h); path.lineTo(w / 2f, h / 2f); } // down
+            case 2 -> { path.moveTo(0, 0); path.lineTo(0, h); path.lineTo(w / 2f, h / 2f); } // left
+            case 3 -> { path.moveTo(w, 0); path.lineTo(w, h); path.lineTo(w / 2f, h / 2f); } // right
+            default -> { return; }
+        }
+        path.close();
+        paint.setStyle(Paint.Style.FILL);
+        paint.setColor(mColors.get(ColorType.KEY_PREVIEW_BACKGROUND));
+        paint.setAlpha(255);
+        canvas.drawPath(path, paint);
+    }
+
     // Draw key top visuals.
     protected void onDrawKeyTopVisuals(@NonNull final Key key, @NonNull final Canvas canvas,
             @NonNull final Paint paint, @NonNull final KeyDrawParams params) {
@@ -390,7 +419,9 @@ public class KeyboardView extends View {
         float labelX = centerX;
         float labelBaseline = centerY;
         final String label = key.getLabel();
-        if (label != null) {
+        if (label != null && key.isT9Prototyped()) {
+            drawT9KeyLabel(key, canvas, paint, params, keyWidth, keyHeight, centerX, centerY, label, mFontSizeMultiplier, mHintFontSizeMultiplier);
+        } else if (label != null) {
             paint.setTypeface(KeyboardTypeface.resolve(label, key.selectTypeface(params)));
             paint.setTextSize(key.selectTextSize(params) * mFontSizeMultiplier);
             final float labelCharHeight = TypefaceUtils.getReferenceCharHeight(paint);
@@ -547,6 +578,57 @@ public class KeyboardView extends View {
             setKeyIconColor(key, icon, keyboard);
             drawIcon(canvas, icon, iconX, iconY, iconWidth, iconHeight);
         }
+    }
+
+    /**
+     * Draws a T9 key's idle (not held) label as two centered, stacked lines: the reachable
+     * letters (tap + up/left/right swipes) on top in the normal letter size, and the key's
+     * digit below in the smaller/dimmer hint style - e.g. "ABCD" over "1".
+     * The digit itself (down swipe) is intentionally not repeated in the letters line.
+     */
+    private void drawT9KeyLabel(@NonNull final Key key, @NonNull final Canvas canvas,
+            @NonNull final Paint paint, @NonNull final KeyDrawParams params,
+            final int keyWidth, final int keyHeight, final float centerX, final float centerY,
+            @NonNull final String digitLabel, final float fontSizeMultiplier, final float hintFontSizeMultiplier) {
+        final char digit = digitLabel.charAt(0);
+        final int[] dirs = key.getT9DirectionalCodes(); // [up, down, left, right]
+        final int centerCode = T9Mapping.INSTANCE.getCenterCode(digit);
+        final char[] candidates = { (char) centerCode, (char) dirs[0], (char) dirs[2], (char) dirs[3] };
+        final StringBuilder lettersBuilder = new StringBuilder();
+        java.util.Arrays.sort(candidates);
+        for (char c : candidates) {
+            if (Character.isLetter(c) && lettersBuilder.indexOf(String.valueOf(Character.toUpperCase(c))) < 0)
+                lettersBuilder.append(Character.toUpperCase(c));
+        }
+        final String lettersLine = lettersBuilder.toString();
+
+        blendAlpha(paint, params.mAnimAlpha);
+        paint.setTextAlign(Align.CENTER);
+
+        // Top line: letters. Start well below single-letter size since we're fitting several
+        // characters side by side, then shrink further if they still don't fit the key width.
+        paint.setTypeface(key.selectTypeface(params));
+        paint.setTextSize(key.selectTextSize(params) * fontSizeMultiplier * 0.5f);
+        paint.setColor(key.selectTextColor(params));
+        if (!lettersLine.isEmpty()) {
+            final float maxWidth = keyWidth * 0.8f;
+            final float lettersWidth = TypefaceUtils.getStringWidth(lettersLine, paint);
+            if (lettersWidth > maxWidth) {
+                paint.setTextSize(paint.getTextSize() * maxWidth / lettersWidth);
+            }
+        }
+        final float letterCharHeight = TypefaceUtils.getReferenceCharHeight(paint);
+        final float topBaseline = centerY - letterCharHeight * 0.15f;
+        if (!lettersLine.isEmpty())
+            canvas.drawText(lettersLine, centerX, topBaseline, paint);
+
+        // Bottom line: digit, smaller/dimmer hint style.
+        paint.setTextSize(key.selectHintTextSize(params) * hintFontSizeMultiplier * 0.85f);
+        paint.setColor(key.selectHintTextColor(params));
+        final float digitCharHeight = TypefaceUtils.getReferenceCharHeight(paint);
+        final float bottomBaseline = topBaseline + letterCharHeight * 0.65f + digitCharHeight * 0.65f;
+        canvas.drawText(digitLabel, centerX, bottomBaseline, paint);
+        paint.clearShadowLayer();
     }
 
     // Draw popup hint "..." at the center or bottom right corner of the key, depending on style.

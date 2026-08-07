@@ -1,7 +1,22 @@
 [
   [
+    { "label": " ", "width": 0.2 },
     { "type": "placeholder" },
+    { "label": " ", "width": 0.2 }
+  ],
+  [
+    { "label": " ", "width": 0.2 },
+    { "type": "placeholder" },
+    { "label": " ", "width": 0.2 }
+  ],
+  [
+    { "label": " ", "width": 0.2 },
+    { "type": "placeholder" },
+    { "label": " ", "width": 0.2 }
+  ],
+  [
+    { "label": " ", "width": 0.2 },
     { "label": "space", "width": 0.6 },
-    { "type": "placeholder" }
+    { "label": " ", "width": 0.2 }
   ]
 ]

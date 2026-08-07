@@ -86,17 +86,10 @@ class KeyboardParser(private val params: KeyboardParams, private val context: Co
                 row.forEach { it.mHeight *= if (i == keysInRows.lastIndex) bottomRowScale else otherRowScale }
             }
         }
-        // T9: make keys square (height = width) and add visible gaps
-        if (params.mId.subtype.mainLayoutName == "t9") {
-            val aspectRatio = params.mBaseWidth.toFloat() / params.mBaseHeight
-            keysInRows.forEach { row ->
-                row.forEach { key ->
-                    if (!key.isSpacer) {
-                        key.mHeight = key.mWidth * aspectRatio * 0.9f // slightly shorter for spacing
-                    }
-                }
-            }
-            // increase gaps for visible borders
+        // T9: add visible gaps between keys for a grid look. Height is left to the normal
+        // row-distribution logic above (heightRescale) so the grid fills the available
+        // keyboard area instead of being forced to an arbitrary size.
+        if (params.mId.subtype.mainLayoutName.startsWith("t9")) {
             params.mRelativeHorizontalGap = 0.03f
             params.mRelativeVerticalGap = 0.03f
         }
@@ -126,10 +119,13 @@ class KeyboardParser(private val params: KeyboardParams, private val context: Co
         if (!params.mAllowRedundantPopupKeys)
             params.baseKeys = baseKeys.flatMap { row -> row.map { it.toKeyParams(params) } }
 
-        val allFunctionalKeys = if (params.mId.subtype.mainLayoutName == "t9")
-            LayoutParser.parseT9FunctionalLayout(params, context)
-        else
-            LayoutParser.parseLayout(LayoutType.FUNCTIONAL, params, context)
+        val mainLayout = params.mId.subtype.mainLayoutName
+        val allFunctionalKeys: MutableList<MutableList<KeyData>>
+        if (mainLayout.startsWith("t9")) {
+            allFunctionalKeys = LayoutParser.parseT9FunctionalLayout(params, context)
+        } else {
+            allFunctionalKeys = LayoutParser.parseLayout(LayoutType.FUNCTIONAL, params, context)
+        }
         adjustBottomFunctionalRowAndBaseKeys(allFunctionalKeys, baseKeys)
 
         if (allFunctionalKeys.none { it.singleOrNull()?.isKeyPlaceholder() == true })

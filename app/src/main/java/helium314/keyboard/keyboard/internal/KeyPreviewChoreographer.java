@@ -7,6 +7,7 @@
 package helium314.keyboard.keyboard.internal;
 
 import android.content.Context;
+import android.graphics.drawable.GradientDrawable;
 import android.view.View;
 import android.view.ViewGroup;
 
@@ -85,7 +86,15 @@ public final class KeyPreviewChoreographer {
     private void placeKeyPreview(Key key, KeyPreviewView keyPreviewView, KeyboardIconsSet iconsSet,
             KeyDrawParams drawParams, int fullKeyboardViewWidth, int[] originCoords) {
         keyPreviewView.setPreviewVisual(key, iconsSet, drawParams);
-        keyPreviewView.measure(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        if (key.isT9Prototyped()) {
+            // Fixed size relative to the key itself, not to measured text content - keeps the
+            // circle compact and predictable instead of ballooning to fit 3 lines of text.
+            final int side = (int) (key.getDrawWidth() * 1.1f);
+            final int exact = View.MeasureSpec.makeMeasureSpec(side, View.MeasureSpec.EXACTLY);
+            keyPreviewView.measure(exact, exact);
+        } else {
+            keyPreviewView.measure(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        }
         mParams.setGeometry(keyPreviewView);
         int previewWidth = keyPreviewView.getMeasuredWidth();
         int previewHeight = keyPreviewView.getMeasuredHeight();
@@ -109,11 +118,30 @@ public final class KeyPreviewChoreographer {
         keyPreviewView.setPreviewBackground(hasPopupKeys, keyPreviewPosition);
         Colors colors = Settings.getValues().mColors;
         colors.setBackground(keyPreviewView, ColorType.KEY_PREVIEW_BACKGROUND);
+        if (key.isT9Prototyped()) {
+            // Replace the stretchy rectangular 9-patch (built for a short single-line preview,
+            // looks like a plain box when stretched to our square/3-line content) with an
+            // actual filled circle, matching the T9 cross-layout preview mockup.
+            final GradientDrawable circle = new GradientDrawable();
+            circle.setShape(GradientDrawable.OVAL);
+            circle.setColor(colors.get(ColorType.KEY_PREVIEW_BACKGROUND));
+            circle.setStroke((int) (previewWidth * 0.035f), drawParams.mPreviewTextColor);
+            keyPreviewView.setBackground(circle);
+        }
 
         // The key preview is placed vertically above the top edge of the parent key with an
         // arbitrary offset.
-        int previewY = key.getY() - previewHeight + key.getHeight() - mParams.mPreviewOffset
-                + CoordinateUtils.y(originCoords);
+        int previewY;
+        if (key.isT9Prototyped()) {
+            // Sit entirely above the key with a small gap, instead of overlapping down onto it
+            // like the normal "pointer" preview does - the key needs to stay fully visible
+            // underneath (e.g. for the live swipe-direction indicator drawn on the key itself).
+            final int gap = (int) (key.getDrawWidth() * 0.08f);
+            previewY = key.getY() - previewHeight - gap + CoordinateUtils.y(originCoords);
+        } else {
+            previewY = key.getY() - previewHeight + key.getHeight() - mParams.mPreviewOffset
+                    + CoordinateUtils.y(originCoords);
+        }
 
         ViewLayoutUtils.placeViewAt(keyPreviewView, previewX, previewY, previewWidth, previewHeight);
         keyPreviewView.setPivotX(previewWidth / 2.0f);
