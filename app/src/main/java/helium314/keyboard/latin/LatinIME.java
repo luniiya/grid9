@@ -1075,8 +1075,12 @@ public class LatinIME extends InputMethodService implements
             // because this may end the manual shift, which is unwanted in case of shift + arrow keys for changing selection
             // todo: this is not fully implemented yet, and maybe should be behind a setting
             if (mKeyboardSwitcher.getKeyboard() != null && mKeyboardSwitcher.getKeyboard().mId.getElement().isAlphabetShiftedManually()
-                && ((oldSelEnd == newSelEnd && oldSelStart != newSelStart) || (oldSelEnd != newSelEnd && oldSelStart == newSelStart)))
+                && ((oldSelEnd == newSelEnd && oldSelStart != newSelStart) || (oldSelEnd != newSelEnd && oldSelStart == newSelStart))) {
+                Log.d("T9CursorDebug", "onUpdateSelection: skip requestUpdatingShiftState (one-sided change while shifted)");
                 return;
+            }
+            Log.d("T9CursorDebug", "onUpdateSelection: oss=" + oldSelStart + " ose=" + oldSelEnd
+                    + " nss=" + newSelStart + " nse=" + newSelEnd + " -> requestUpdatingShiftState");
             mKeyboardSwitcher.requestUpdatingShiftState(getCurrentAutoCapsState(), getCurrentRecapitalizeState());
         }
     }

@@ -32,6 +32,7 @@ import helium314.keyboard.keyboard.emoji.EmojiPageKeyboardView;
 import helium314.keyboard.keyboard.internal.KeyDrawParams;
 import helium314.keyboard.keyboard.internal.KeyVisualAttributes;
 import helium314.keyboard.keyboard.internal.keyboard_parser.floris.KeyCode;
+import helium314.keyboard.keyboard.internal.keyboard_parser.floris.T9Mapping;
 import helium314.keyboard.latin.R;
 import helium314.keyboard.latin.common.ColorType;
 import helium314.keyboard.latin.common.Colors;
@@ -72,6 +73,7 @@ public class KeyboardView extends View {
 
     // The maximum key label width in the proportion to the key width.
     private static final float MAX_LABEL_RATIO = 0.90f;
+
 
     // Main keyboard
     // TODO: Consider having a dummy keyboard object to make this @NonNull
@@ -594,22 +596,27 @@ public class KeyboardView extends View {
             @NonNull final String digitLabel, final float fontSizeMultiplier, final float hintFontSizeMultiplier) {
         final int[] dirs = key.getT9DirectionalCodes(); // [up, down, left, right]
         final int centerCode = key.getT9CenterCode();
-        // letters and punctuation both count; directions not yet assigned (NOT_SPECIFIED) don't.
-        // Case is whatever T9Mapping assigned for the current shift state - not forced here.
-        final int[] intCandidates = { centerCode, dirs[0], dirs[2], dirs[3] };
-        final char[] candidates = new char[intCandidates.length];
-        int candidateCount = 0;
-        for (int code : intCandidates) {
-            if (code == KeyCode.NOT_SPECIFIED) continue;
-            candidates[candidateCount++] = (char) code;
+        // Dynamically generated from the key's own data every time (not a per-key hardcoded
+        // string), always in the same fixed positional order: center, left, top, right. Never
+        // sorted or reordered per key - one convention for every T9 key, so the label always
+        // matches where each character actually lives (see AGENTS.md). Directions not yet
+        // assigned (NOT_SPECIFIED) are skipped, and a key can opt out of this label entirely
+        // via T9Mapping.isLabelEnabled. Case is whatever T9Mapping assigned for the current
+        // shift state - not forced here.
+        final String lettersLine;
+        if (!T9Mapping.INSTANCE.isLabelEnabled(digitLabel.charAt(0))) {
+            lettersLine = "";
+        } else {
+            final int[] positional = { centerCode, dirs[2], dirs[0], dirs[3] };
+            final StringBuilder lettersBuilder = new StringBuilder();
+            for (int code : positional) {
+                if (code == KeyCode.NOT_SPECIFIED) continue;
+                final char c = T9Mapping.INSTANCE.toDisplayChar(code);
+                if (lettersBuilder.indexOf(String.valueOf(c)) < 0)
+                    lettersBuilder.append(c);
+            }
+            lettersLine = lettersBuilder.toString();
         }
-        java.util.Arrays.sort(candidates, 0, candidateCount);
-        final StringBuilder lettersBuilder = new StringBuilder();
-        for (int i = 0; i < candidateCount; i++) {
-            if (lettersBuilder.indexOf(String.valueOf(candidates[i])) < 0)
-                lettersBuilder.append(candidates[i]);
-        }
-        final String lettersLine = lettersBuilder.toString();
 
         blendAlpha(paint, params.mAnimAlpha);
         paint.setTextAlign(Align.CENTER);

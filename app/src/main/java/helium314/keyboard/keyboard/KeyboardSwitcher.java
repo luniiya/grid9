@@ -205,6 +205,7 @@ public final class KeyboardSwitcher implements KeyboardState.SwitchActions {
     private void setKeyboard(final KeyboardElement keyboardElement, @NonNull final KeyboardSwitchState toggleState) {
         // with a hardware keyboard we might get here without ever calling onCreateInputView, so don't crash
         if (mKeyboardView == null) return;
+        Log.d("T9CursorDebug", "setKeyboard: element=" + keyboardElement + " toggleState=" + toggleState);
 
         // Make {@link MainKeyboardView} visible and hide {@link EmojiPalettesView}.
         final SettingsValues currentSettingsValues = Settings.getValues();
@@ -255,6 +256,13 @@ public final class KeyboardSwitcher implements KeyboardState.SwitchActions {
     public void onFinishSlidingInput(final int currentAutoCapsState,
             @Nullable final RecapitalizeMode currentRecapitalizeState) {
         mState.onFinishSlidingInput(currentAutoCapsState, currentRecapitalizeState);
+    }
+
+    // True only while a finger is actively down on the shift key, not just while the keyboard
+    // happens to be displaying its shifted layout (e.g. caps-lock stays shifted long after the
+    // finger that toggled it has lifted). See KeyboardState.isShiftKeyHeld.
+    public boolean isShiftKeyHeld() {
+        return mState.isShiftKeyHeld();
     }
 
     // Implements {@link KeyboardState.SwitchActions}.

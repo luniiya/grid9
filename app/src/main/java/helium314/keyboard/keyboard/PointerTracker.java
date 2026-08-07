@@ -1035,7 +1035,10 @@ public final class PointerTracker implements PointerTrackerQueue.Element,
         mInHorizontalSwipe = (newDirection == 2 || newDirection == 3);
         mInVerticalSwipe = (newDirection == 0 || newDirection == 1);
         key.setActiveT9SwipeDirection(newDirection);
-        sDrawingProxy.onKeyPressed(key, false); // redraw to show the direction indicator
+        // redraw the key itself (for the direction-quadrant indicator) and refresh the preview
+        // bubble's content (full cross when back at center, single committed letter otherwise -
+        // see KeyPreviewView.setT9CrossPreview)
+        sDrawingProxy.onKeyPressed(key, true);
     }
 
     private void onMoveEventInternal(final int x, final int y, final long eventTime) {

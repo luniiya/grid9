@@ -61,6 +61,14 @@ HeliBoard builds each keyboard row by merging two independently-defined layouts 
 
 **Key borders:** controlled by a global theme setting (`Settings.PREF_THEME_KEY_BORDERS`, default flipped to `true` in `Defaults.kt` for this project) — not something to hardcode per-key.
 
+## Code Organization / Modularization
+**Decision: don't restructure the big stock HeliBoard files (`Key.java`, `PointerTracker.java`, `KeyboardView.java`, `LatinIME.java`, etc.), even though they're huge (1000-1400+ lines each).** Reasoning:
+- The vast majority of lines in those files are pre-existing, battle-tested AOSP/HeliBoard machinery we didn't write and don't conceptually own - splitting them apart is real risk (Java/Kotlin visibility rules, tightly-coupled nested classes like `Key.KeyParams`, private field access) for a codebase that mostly isn't ours to reorganize.
+- Keeping their structure close to upstream makes it easier to compare against the original when debugging (done several times already - e.g. tracing how normal QWERTY shift-casing worked to find the `UniqueKeysCache` bug) and to pull upstream fixes later if ever wanted.
+- We're still actively iterating on core T9 behavior - refactoring mid-flight is exactly the kind of thing that reintroduces subtle bugs like the `UniqueKeysCache` equals/hashCode one.
+
+**What's reasonable, but deliberately not done yet either:** our own T9-specific additions are currently small methods/fields bolted onto those big stock files (`drawT9KeyLabel`/`drawT9SwipeIndicator` in `KeyboardView.java`, the swipe-selection logic in `PointerTracker.java`, the `mT9*` fields in `Key.java`) rather than pulled into their own dedicated files the way `T9Mapping.kt` already is. That *would* be lower-risk than touching the stock structure, since it's code we wrote from scratch and fully understand - but it's a cleanup pass for once the feature set settles down, not something to do while still actively building it.
+
 ## Postmortem: what went wrong in the prior session
 (Recovered from the OpenCode/DeepSeek v4 Pro session DB at `~/.local/share/opencode/opencode-main.db` — worth re-reading if this happens again.)
 - DeepSeek built a genuinely solid T9 swipe *engine* (see above) — that part should not be redone.
@@ -82,7 +90,7 @@ HeliBoard builds each keyboard row by merging two independently-defined layouts 
 - To reset to fresh defaults (e.g. after changing a `Defaults.kt` value): `adb shell pm clear grid9.keyboard.debug`
 
 ## Testing
-**The user does all interactive testing on the emulator themselves** (clicking/tapping/swiping) — don't try to drive touch input via `adb shell input tap` for actual UX verification, and **don't trust screenshot-based visual review as the source of truth** (the user has flagged this tool as unreliable for this project) — describe what logs/code say, and let the user's own eyes on the emulator be the check. `adb logcat` is fine and useful for diagnosing.
+**The user handles ALL interactive testing on the emulator/device themselves.** This has been stated multiple times and is not a soft preference — do not simulate taps/swipes via `adb shell input tap`/`input swipe` to check whether a feature "works" from the user's perspective, and do not treat a screenshot you took as verification (the user has explicitly flagged the screenshot-reading tool as unreliable for this project). It is fine, and often necessary for real debugging, to use `adb logcat` and to add/read targeted `Log.d` statements to trace *why* something is happening internally (this has found real bugs, e.g. the `UniqueKeysCache` equals/hashCode bug) — that's backend investigation, not UX verification, and is welcome. But the actual "does this look/feel right" call is always the user's, on real hardware/emulator interaction, not something to substitute with a synthetic tap sequence or a self-authored screenshot review. When in doubt, add logging and ask the user to trigger the interaction themselves, then read the logs afterward.
 
 ## Key File Paths
 | Area | Path |

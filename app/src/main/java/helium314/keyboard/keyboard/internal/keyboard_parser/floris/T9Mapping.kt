@@ -16,6 +16,21 @@ package helium314.keyboard.keyboard.internal.keyboard_parser.floris
  * separate shift-tracking of its own.
  */
 object T9Mapping {
+    // Unicode COMBINING diacritical marks (not the standalone accent glyphs) - anything in this
+    // range is auto-detected as a dead key by KeyboardActionListenerImpl (see `combiningRange`).
+    private const val COMBINING_GRAVE = 0x0300
+    private const val COMBINING_ACUTE = 0x0301
+    private const val COMBINING_CIRCUMFLEX = 0x0302
+
+    // Standalone (spacing) display glyphs for the combining marks above - only for showing on
+    // the key face/preview, since drawing a bare combining mark alone looks broken/invisible.
+    // Same display characters DeadKeyCombiner itself uses elsewhere in the app.
+    private val COMBINING_DISPLAY_GLYPH = mapOf(
+        COMBINING_GRAVE to 'ˋ',      // ˋ MODIFIER LETTER GRAVE ACCENT
+        COMBINING_ACUTE to '´',      // ´ ACUTE ACCENT
+        COMBINING_CIRCUMFLEX to 'ˆ', // ˆ MODIFIER LETTER CIRCUMFLEX ACCENT
+    )
+
     // Opinionated grid9 layout: every letter key taps to its primary letter, the 3 remaining
     // letters are on up/left/right, and swiping down always gives the digit itself (moved off
     // center, since digits are rare). [up, down, left, right]. Center tap is [CENTER_OVERRIDES].
@@ -23,13 +38,17 @@ object T9Mapping {
     // Letter keys (7): 1=ABCD 3=EFGH 4=IJKL 6=MNOP 7=QRST 8=UVWX 9=YZ,.
     // Key 9 is a special case (only Y/Z left after the other 6 took 4 each): center=Y, left=Z,
     // up=comma, right=period.
-    // Key 5: punctuation - center=? up=! left=( right=)
-    // Key 2: only center is decided so far (apostrophe) - up/left/right reserved for accented
-    // characters, not chosen yet, so they're disabled (NOT_SPECIFIED) rather than guessed at.
+    // Key 5: punctuation - center=? up=! left=( right=). Shifted: left=[ right=] instead.
+    // Key 2: accent dead-keys - up=circumflex, left=acute, right=grave, center='/" (see
+    // CENTER_OVERRIDES). These aren't the accent characters themselves - they're Unicode
+    // COMBINING diacritical marks, which KeyboardActionListenerImpl.onCodeInput already
+    // auto-detects (any code in `combiningRange`) and routes through the existing
+    // DeadKeyCombiner: press the accent, then a letter, and they combine into e.g. é/è/ê. This
+    // reuses HeliBoard's real dead-key system, not something built from scratch for T9.
     // Key 0 is not part of the 3x3 grid.
     val MAPPING = mapOf(
         '1' to intArrayOf('c'.code, '1'.code, 'b'.code, 'd'.code),
-        '2' to intArrayOf(KeyCode.NOT_SPECIFIED, '2'.code, KeyCode.NOT_SPECIFIED, KeyCode.NOT_SPECIFIED),
+        '2' to intArrayOf(COMBINING_CIRCUMFLEX, '2'.code, COMBINING_ACUTE, COMBINING_GRAVE),
         '3' to intArrayOf('g'.code, '3'.code, 'f'.code, 'h'.code),
         '4' to intArrayOf('k'.code, '4'.code, 'j'.code, 'l'.code),
         '5' to intArrayOf('!'.code, '5'.code, '('.code, ')'.code),
@@ -67,10 +86,10 @@ object T9Mapping {
     // while shifted.
     val MAPPING_SHIFTED = mapOf(
         '1' to intArrayOf('C'.code, '1'.code, 'B'.code, 'D'.code),
-        '2' to intArrayOf(KeyCode.NOT_SPECIFIED, '2'.code, KeyCode.NOT_SPECIFIED, KeyCode.NOT_SPECIFIED),
+        '2' to intArrayOf(COMBINING_CIRCUMFLEX, '2'.code, COMBINING_ACUTE, COMBINING_GRAVE),
         '3' to intArrayOf('G'.code, '3'.code, 'F'.code, 'H'.code),
         '4' to intArrayOf('K'.code, '4'.code, 'J'.code, 'L'.code),
-        '5' to intArrayOf('!'.code, '5'.code, '('.code, ')'.code),
+        '5' to intArrayOf('!'.code, '5'.code, '['.code, ']'.code), // brackets instead of parens while shifted
         '6' to intArrayOf('O'.code, '6'.code, 'N'.code, 'P'.code),
         '7' to intArrayOf('S'.code, '7'.code, 'R'.code, 'T'.code),
         '8' to intArrayOf('W'.code, '8'.code, 'V'.code, 'X'.code),
@@ -81,7 +100,7 @@ object T9Mapping {
 
     private val CENTER_OVERRIDES_SHIFTED = mapOf(
         '1' to 'A'.code,
-        '2' to '\''.code,
+        '2' to '"'.code, // apostrophe becomes a double-quote while shifted
         '3' to 'E'.code,
         '4' to 'I'.code,
         '5' to '?'.code,
@@ -102,6 +121,12 @@ object T9Mapping {
         return null
     }
 
+    /** What to actually show for a given code on the key face/preview - the real character for
+     *  almost everything, but a standalone display glyph instead of a bare combining mark
+     *  (which would render broken/invisible on its own - it needs a base character to combine
+     *  with, which doesn't exist in a label/preview). */
+    fun toDisplayChar(code: Int): Char = COMBINING_DISPLAY_GLYPH[code] ?: code.toChar()
+
     /** What a plain tap on this T9 key should emit. Defaults to the digit itself. */
     fun getCenterCode(label: Char, shifted: Boolean = false): Int =
         (if (shifted) CENTER_OVERRIDES_SHIFTED else CENTER_OVERRIDES)[label] ?: label.code
@@ -114,4 +139,15 @@ object T9Mapping {
      * state - only the content differs, not which keys are prototyped.
      */
     fun isPrototyped(label: Char): Boolean = CENTER_OVERRIDES.containsKey(label)
+
+    // Keys where the auto-generated positional letters line (see KeyboardView.drawT9KeyLabel)
+    // should be suppressed - the key still gets the cross-layout hold preview and swipe
+    // behavior, just no letters line drawn on the key face itself. Empty by default: every
+    // currently defined T9 key wants its label shown. Add a char here to opt a specific key
+    // out, instead of hardcoding a one-off label string for it.
+    private val LABEL_DISABLED = setOf<Char>()
+
+    /** Whether [label]'s auto-generated positional letters line (center, left, top, right -
+     *  see KeyboardView.drawT9KeyLabel) should be drawn on the key face. */
+    fun isLabelEnabled(label: Char): Boolean = label !in LABEL_DISABLED
 }

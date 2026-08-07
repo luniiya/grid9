@@ -28,6 +28,7 @@ import helium314.keyboard.latin.inputlogic.InputLogic
 import helium314.keyboard.latin.settings.Settings
 import helium314.keyboard.latin.utils.BackgroundGatheringCache
 import helium314.keyboard.latin.utils.GestureDataGatheringSettings
+import helium314.keyboard.latin.utils.Log
 import helium314.keyboard.latin.utils.RecapitalizeMode
 import helium314.keyboard.latin.utils.SubtypeSettings
 import helium314.keyboard.latin.utils.prefs
@@ -140,13 +141,13 @@ class KeyboardActionListenerImpl(private val latinIME: LatinIME, private val inp
         val event = if (primaryCode in combiningRange) { // todo: should this be done later, maybe in inputLogic?
             Event.createSoftwareDeadEvent(primaryCode, 0, metaState, mkv.getKeyX(x), mkv.getKeyY(y), null)
         } else {
-            // todo:
-            //  setting meta shift should only be done for arrow and similar cursor movement keys
-            //  should only be enabled once it works more reliably (currently depends on app for some reason)
-//            if (mkv.keyboard?.mId?.isAlphabetShiftedManually == true)
-//                Event.createSoftwareKeypressEvent(primaryCode, metaState or KeyEvent.META_SHIFT_ON, mkv.getKeyX(x), mkv.getKeyY(y), isKeyRepeat)
-//            else Event.createSoftwareKeypressEvent(primaryCode, metaState, mkv.getKeyX(x), mkv.getKeyY(y), isKeyRepeat)
-            Event.createSoftwareKeypressEvent(primaryCode, metaState, mkv.getKeyX(x), mkv.getKeyY(y), isKeyRepeat)
+            // holding shift while doing the space-drag cursor gesture (or pressing a real arrow
+            // key while shift is held) extends the selection instead of just moving the cursor.
+            // Restricted to arrow keys specifically (unlike the broader "any key" version this
+            // replaced) since that's the only case the target app's InputConnection is expected
+            // to interpret a shift meta flag sensibly for; see AGENTS.md.
+            val arrowShiftMeta = if (isArrowCode(primaryCode) && isShiftActive()) KeyEvent.META_SHIFT_ON else 0
+            Event.createSoftwareKeypressEvent(primaryCode, metaState or arrowShiftMeta, mkv.getKeyX(x), mkv.getKeyY(y), isKeyRepeat)
         }
         latinIME.onEvent(event)
         metaAfterCodeInput(primaryCode)
@@ -306,8 +307,24 @@ class KeyboardActionListenerImpl(private val latinIME: LatinIME, private val inp
         return true
     }
 
+    // Anchor (fixed edge) of an in-progress shift+space-drag selection; -1 when not selecting.
+    // Reset whenever shift stops being held so the next drag starts a fresh selection.
+    private var selectionAnchor = -1
+
+    // Deliberately keyed off the shift key actually being held right now (a finger down on it),
+    // not just the keyboard's shifted display state - caps-lock stays "shifted" long after the
+    // finger that toggled it lifts, and that must NOT keep extending a selection on every
+    // unrelated space-drag afterwards.
+    private fun isShiftActive(): Boolean = keyboardSwitcher.isShiftKeyHeld()
+
+    private fun isArrowCode(code: Int): Boolean = when (code) {
+        KeyCode.ARROW_LEFT, KeyCode.ARROW_RIGHT, KeyCode.ARROW_UP, KeyCode.ARROW_DOWN -> true
+        else -> false
+    }
+
     private fun onMoveCursorVertically(steps: Int): Boolean {
         if (steps == 0) return false
+        Log.d("T9CursorDebug", "onMoveCursorVertically: steps=$steps isShiftActive=${isShiftActive()}")
         val code = if (steps < 0) {
             gestureMoveBackHaptics()
             KeyCode.ARROW_UP
@@ -324,6 +341,8 @@ class KeyboardActionListenerImpl(private val latinIME: LatinIME, private val inp
         // for RTL languages we want to invert pointer movement
         val rtl = RichInputMethodManager.getInstance().currentSubtype.isRtlSubtype
         val steps = if (rtl) -rawSteps else rawSteps
+        Log.d("T9CursorDebug", "onMoveCursorHorizontally: rawSteps=$rawSteps steps=$steps isShiftActive=${isShiftActive()} " +
+            "selStart=${connection.expectedSelectionStart} selEnd=${connection.expectedSelectionEnd}")
         val moveSteps: Int
         if (steps < 0) {
             val text = connection.getTextBeforeCursor(-steps * 4, 0) ?: return false
@@ -359,6 +378,25 @@ class KeyboardActionListenerImpl(private val latinIME: LatinIME, private val inp
             gestureMoveForwardHaptics(text.isNotEmpty())
         }
         inputLogic.setExpectCursorMove()
+
+        if (isShiftActive()) {
+            // holding shift while dragging extends the selection instead of moving the cursor:
+            // anchor the far edge on the first step of the drag, then keep growing/shrinking
+            // the selection towards the moving edge on every subsequent step. The moving edge
+            // is whichever side of the (possibly already non-collapsed) selection this drag
+            // step is extending from - the start when moving backward, the end when moving
+            // forward. This whole branch is new and isolated from the plain-cursor-move code
+            // below on purpose, so ordinary (non-shift) dragging is byte-for-byte unchanged.
+            val movingEdge = if (steps < 0) connection.expectedSelectionStart else connection.expectedSelectionEnd
+            val newPosition = movingEdge + moveSteps
+            if (selectionAnchor == -1) {
+                selectionAnchor = if (steps < 0) connection.expectedSelectionEnd else connection.expectedSelectionStart
+            }
+            inputLogic.finishInput()
+            connection.setSelection(minOf(selectionAnchor, newPosition), maxOf(selectionAnchor, newPosition))
+            return true
+        }
+        selectionAnchor = -1
 
         // the shortcut below causes issues due to horrible handling of text fields by Firefox and forks
         // issues:

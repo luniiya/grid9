@@ -21,6 +21,7 @@ import android.widget.TextView;
 import helium314.keyboard.keyboard.Key;
 import helium314.keyboard.keyboard.KeyboardTypeface;
 import helium314.keyboard.keyboard.internal.keyboard_parser.floris.KeyCode;
+import helium314.keyboard.keyboard.internal.keyboard_parser.floris.T9Mapping;
 import helium314.keyboard.latin.R;
 import helium314.keyboard.latin.common.StringUtilsKt;
 import helium314.keyboard.latin.settings.Settings;
@@ -78,9 +79,12 @@ public class KeyPreviewView extends TextView {
         setTextAndScaleX(key.getPreviewLabel());
     }
 
-    /** Sets up the 5 individually-positioned characters for the T9 cross-layout preview. Actual
-     *  drawing happens in {@link #onDraw}, since each position needs its own anchor point on the
-     *  circle rather than flowing as text. */
+    /** Sets up the T9 preview: the full cross layout while centered/undecided, or - once the
+     *  user has dragged into a direction (same state that drives the live swipe-direction
+     *  triangle on the key itself) - just the single character that direction would actually
+     *  commit, shown big in the (already-larger) center slot with the other 4 positions blank.
+     *  Actual drawing happens in {@link #onDraw}, since each position needs its own anchor
+     *  point on the circle rather than flowing as text. */
     private void setT9CrossPreview(final Key key, final KeyDrawParams drawParams) {
         mIsT9Cross = true;
         setCompoundDrawables(null, null, null, null);
@@ -88,15 +92,26 @@ public class KeyPreviewView extends TextView {
 
         final String label = key.getLabel();
         final int[] dirs = key.getT9DirectionalCodes(); // [up, down, left, right]
-        final int centerCode = key.getT9CenterCode();
-        // centerCode is always meaningful here (setT9CrossPreview only runs for prototyped keys,
-        // which by definition have a center override). Case is whatever T9Mapping assigned for
-        // the current shift state - not forced here.
-        mT9Center = toDisplayChar(centerCode);
-        mT9Up = toDisplayChar(dirs[0]);
-        mT9Left = toDisplayChar(dirs[2]);
-        mT9Right = toDisplayChar(dirs[3]);
-        mT9Digit = label;
+        final int activeDirection = key.getActiveT9SwipeDirection();
+        if (activeDirection == Key.T9_SWIPE_DIRECTION_NONE) {
+            // centered/undecided: show the full cross. centerCode is always meaningful here
+            // (setT9CrossPreview only runs for prototyped keys, which by definition have a
+            // center override). Case is whatever T9Mapping assigned for the current shift
+            // state - not forced here.
+            mT9Center = toDisplayChar(key.getT9CenterCode());
+            mT9Up = toDisplayChar(dirs[0]);
+            mT9Left = toDisplayChar(dirs[2]);
+            mT9Right = toDisplayChar(dirs[3]);
+            mT9Digit = label;
+        } else {
+            // a direction is locked in: show only what would actually be committed if released
+            // right now, same convention as key.getT9DirectionalCodes()' [up, down, left, right].
+            final int committedCode = activeDirection == 1 /* down */
+                    ? label.charAt(0) : dirs[activeDirection];
+            mT9Center = toDisplayChar(committedCode);
+            mT9Up = mT9Left = mT9Right = ' ';
+            mT9Digit = "";
+        }
 
         final float fontMultiplier = Settings.getValues().mFontSizeMultiplier;
         mT9Paint.setTypeface(key.selectPreviewTypeface(drawParams));
@@ -105,9 +120,10 @@ public class KeyPreviewView extends TextView {
     }
 
     /** A not-yet-assigned direction (NOT_SPECIFIED) shows as blank rather than a garbage glyph;
-     *  everything else is shown exactly as T9Mapping assigned it (case included). */
+     *  everything else is shown as T9Mapping.toDisplayChar decides (case included, and a
+     *  standalone glyph substituted for bare combining accent marks). */
     private static char toDisplayChar(final int code) {
-        return code == KeyCode.NOT_SPECIFIED ? ' ' : (char) code;
+        return code == KeyCode.NOT_SPECIFIED ? ' ' : T9Mapping.INSTANCE.toDisplayChar(code);
     }
 
     @Override

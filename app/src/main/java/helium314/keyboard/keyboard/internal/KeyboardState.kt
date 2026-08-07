@@ -60,6 +60,11 @@ class KeyboardState(private val switchActions: SwitchActions) {
     }
 
     private var shiftKeyState = ModifierKeyState.RELEASED
+    // True only while a finger is actually down on the shift key (PRESSING or CHORDING) -
+    // unlike isAlphabetShiftedManually, this does NOT stay true after caps-lock is toggled and
+    // the finger lifts. Used for gestures that should require shift to be actively held, e.g.
+    // shift+space-drag = extend selection (see KeyboardActionListenerImpl.onMoveCursorHorizontally).
+    val isShiftKeyHeld get() = shiftKeyState != ModifierKeyState.RELEASED
     private var symbolKeyState = ModifierKeyState.RELEASED
     private var shiftMode = ShiftMode.UNSHIFT
     private var prevShiftMode: ShiftMode? = null
@@ -136,9 +141,7 @@ class KeyboardState(private val switchActions: SwitchActions) {
     private fun setShifted(shiftMode: ShiftMode) {
         if (mode != Mode.ALPHABET) return
         if (this.shiftMode != shiftMode) {
-            if (DebugFlags.DEBUG_ENABLED) {
-                Log.d(TAG, "setShifted: shiftMode=$shiftMode $this")
-            }
+            Log.d(TAG, "setShifted: ${this.shiftMode} -> $shiftMode (triggers keyboard rebuild)")
             this.shiftMode = shiftMode
             switchActions.setAlphabetKeyboard(shiftMode)
         }
@@ -307,6 +310,7 @@ class KeyboardState(private val switchActions: SwitchActions) {
 
     private fun updateAlphabetShiftState(autoCapsFlags: Int, recapitalizeMode: RecapitalizeMode?) {
         if (mode != Mode.ALPHABET) return
+        Log.d(TAG, "updateAlphabetShiftState: shiftMode=$shiftMode shiftKeyState=$shiftKeyState recapitalizeMode=$recapitalizeMode autoCapsFlags=$autoCapsFlags")
         if (recapitalizeMode != null) {
             setShifted(
                 when (recapitalizeMode) {
