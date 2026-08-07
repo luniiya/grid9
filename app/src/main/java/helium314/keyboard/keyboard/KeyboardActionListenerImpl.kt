@@ -243,6 +243,11 @@ class KeyboardActionListenerImpl(private val latinIME: LatinIME, private val inp
     override fun onEndSpaceSwipe() {
         initialSubtype = null
         subtypeSwitchCount = 0
+        if (pendingSuggestionRestart) {
+            pendingSuggestionRestart = false
+            inputLogic.finishInput()
+            inputLogic.restartSuggestionsOnWordTouchedByCursor(settings.current, keyboardSwitcher.currentKeyboardScript)
+        }
     }
 
     override fun toggleLayout(layout: LayoutDirective.Utility, autoCapsFlags: Int, recapitalizeMode: RecapitalizeMode?) {
@@ -310,6 +315,14 @@ class KeyboardActionListenerImpl(private val latinIME: LatinIME, private val inp
     // Anchor (fixed edge) of an in-progress shift+space-drag selection; -1 when not selecting.
     // Reset whenever shift stops being held so the next drag starts a fresh selection.
     private var selectionAnchor = -1
+
+    // Whether onEndSpaceSwipe should re-run restartSuggestionsOnWordTouchedByCursor once the
+    // gesture is done. Set instead of calling it directly on every single drag step - the T9
+    // quick-nav gesture fires far more steps/second than any normal cursor movement, and that
+    // call kicks off an *async* suggestion recompute; overlapping stale callbacks from
+    // back-to-back calls could land out of order and get committed, corrupting the field (seen
+    // as duplicated garbled text while dragging across a word boundary repeatedly). See AGENTS.md.
+    private var pendingSuggestionRestart = false
 
     // Deliberately keyed off the shift key actually being held right now (a finger down on it),
     // not just the keyboard's shifted display state - caps-lock stays "shifted" long after the
@@ -418,7 +431,10 @@ class KeyboardActionListenerImpl(private val latinIME: LatinIME, private val inp
         inputLogic.finishInput()
         val newPosition = connection.expectedSelectionStart + moveSteps
         connection.setSelection(newPosition, newPosition)
-        inputLogic.restartSuggestionsOnWordTouchedByCursor(settings.current, keyboardSwitcher.currentKeyboardScript)
+        // Deferred to onEndSpaceSwipe (see pendingSuggestionRestart) rather than called here on
+        // every step - this kicks off an async suggestion recompute, and firing it once per
+        // step during a fast drag was racing itself and corrupting the field.
+        pendingSuggestionRestart = true
         return true
     }
 

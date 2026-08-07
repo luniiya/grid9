@@ -969,7 +969,18 @@ public final class PointerTracker implements PointerTrackerQueue.Element,
                 if (!mInVerticalSwipe) {
                     sTimerProxy.cancelKeyTimersOf(this);
                     mInVerticalSwipe = true;
+                    if (stepsY > 0) {
+                        // Swipe down on the spacebar inputs '0', once, like a simple key's
+                        // single swipe direction - the spacebar isn't a T9 key (no cross
+                        // preview/bubble), it just gains this one extra gesture. Continuing to
+                        // drag further down does nothing more; dragging up still moves the
+                        // cursor as before.
+                        sListener.onCodeInput('0', x, y, false);
+                        mStartY += stepsY * sPointerStep;
+                        return;
+                    }
                 } else if (oneShotSwipe(sv.mSpaceSwipeVertical)) return;
+                if (stepsY > 0) return; // downward already consumed as the one-shot '0' above
                 if (sListener.onVerticalSpaceSwipe(stepsY)) {
                     mStartY += stepsY * sPointerStep;
                 }
