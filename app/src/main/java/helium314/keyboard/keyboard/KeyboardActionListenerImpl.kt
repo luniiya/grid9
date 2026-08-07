@@ -219,6 +219,15 @@ class KeyboardActionListenerImpl(private val latinIME: LatinIME, private val inp
             performHapticFeedback(HapticEvent.KEY_LONG_PRESS)
             true
         }
+        // Distinct feels on purpose - see the enum's doc comment.
+        KeyboardActionListener.CustomAction.PERFORM_HAPTIC_DIRECTION -> {
+            performHapticFeedback(HapticEvent.KEY_LONG_PRESS)
+            true
+        }
+        KeyboardActionListener.CustomAction.PERFORM_HAPTIC_CENTER -> {
+            performHapticFeedback(HapticEvent.GESTURE_MOVE)
+            true
+        }
     }
 
     override fun onHorizontalSpaceSwipe(steps: Int): Boolean = when (Settings.getValues().mSpaceSwipeHorizontal) {

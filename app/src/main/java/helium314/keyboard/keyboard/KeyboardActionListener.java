@@ -128,7 +128,11 @@ public interface KeyboardActionListener {
     KeyboardActionListener EMPTY_LISTENER = new Adapter();
 
     enum SwipeAction { NONE, MOVE_CURSOR, SWITCH_LANGUAGE, TOGGLE_NUMPAD, TOGGLE_DPAD, HIDE_KEYBOARD, TOUCHPAD_MODE }
-    enum CustomAction { SHOW_INPUT_METHOD_PICKER, TOUCHPAD_ON, TOUCHPAD_OFF, PERFORM_HAPTIC }
+    // PERFORM_HAPTIC_DIRECTION: a T9 key's drag selection landed on a real direction (up/down/
+    // left/right). PERFORM_HAPTIC_CENTER: it came back to center/undecided - deliberately a
+    // different feel so the user can tell "picked a direction" from "back to neutral" without
+    // looking. See KeyboardActionListenerImpl.onCustomRequest.
+    enum CustomAction { SHOW_INPUT_METHOD_PICKER, TOUCHPAD_ON, TOUCHPAD_OFF, PERFORM_HAPTIC, PERFORM_HAPTIC_DIRECTION, PERFORM_HAPTIC_CENTER }
 
     class Adapter implements KeyboardActionListener {
         @Override

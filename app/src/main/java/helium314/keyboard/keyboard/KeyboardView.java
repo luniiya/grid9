@@ -438,10 +438,6 @@ public class KeyboardView extends View {
                 final int iconX = (keyWidth - iconWidth) / 2;
                 final int iconY = (keyHeight - iconHeight) / 2;
                 setKeyIconColor(key, faceIcon, keyboard);
-                helium314.keyboard.latin.utils.Log.d("T9FaceIconDebug", "intrinsicW=" + faceIcon.getIntrinsicWidth()
-                        + " intrinsicH=" + faceIcon.getIntrinsicHeight() + " scale=" + mIconScaleFactor
-                        + " iconW=" + iconWidth + " iconH=" + iconHeight + " iconX=" + iconX + " iconY=" + iconY
-                        + " keyW=" + keyWidth + " keyH=" + keyHeight + " class=" + faceIcon.getClass().getSimpleName());
                 drawIcon(canvas, faceIcon, iconX, iconY, iconWidth, iconHeight);
             }
             return;

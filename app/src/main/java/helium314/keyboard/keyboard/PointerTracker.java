@@ -106,6 +106,17 @@ public final class PointerTracker implements PointerTrackerQueue.Element,
     private static GestureStrokeRecognitionParams sGestureStrokeRecognitionParams;
     private static GestureStrokeDrawingParams sGestureStrokeDrawingParams;
 
+    // Space-drag cursor movement acceleration (mouse-pointer-style: the faster the finger is
+    // moving right now, the further the cursor jumps per unit of finger travel), rather than the
+    // plain fixed distance-to-steps ratio sPointerStep gives on its own. Below-threshold/slow,
+    // deliberate drags are completely unaffected (multiplier stays 1x) so precise single-char
+    // positioning still works exactly like before - this only kicks in for fast flicks.
+    private long mLastSpaceSwipeEventTime = 0;
+    private int mLastSpaceSwipeX, mLastSpaceSwipeY;
+    private static final float SPACE_SWIPE_ACCEL_THRESHOLD = 0.5f; // px/ms; below this, no boost
+    private static final float SPACE_SWIPE_ACCEL_SCALE = 1.5f;
+    private static final float SPACE_SWIPE_ACCEL_MAX = 2.5f;
+
     private static ArrayList<PointerTracker> sTrackers = new ArrayList<>();
     private static final PointerTrackerQueue sPointerTrackerQueue = new PointerTrackerQueue();
 
@@ -744,6 +755,9 @@ public final class PointerTracker implements PointerTrackerQueue.Element,
             mStartX = x;
             mStartY = y;
             mStartTime = SystemClock.elapsedRealtime();
+            // fresh gesture - the next onKeySwipe call just calibrates, no accel boost yet
+            // (avoids using a stale velocity sample left over from a previous drag).
+            mLastSpaceSwipeEventTime = 0;
         }
     }
 
@@ -947,6 +961,30 @@ public final class PointerTracker implements PointerTrackerQueue.Element,
         };
     }
 
+    /** Mouse-pointer-style acceleration multiplier for the current instantaneous finger speed -
+     *  1x (no change) at or below a slow/deliberate pace, ramping up (capped) the faster the
+     *  finger is moving right now. Updates the last-sample state as a side effect; call at most
+     *  once per onKeySwipe invocation. */
+    private float getSpaceSwipeAccelMultiplier(final int x, final int y, final long eventTime) {
+        if (mLastSpaceSwipeEventTime == 0) {
+            mLastSpaceSwipeEventTime = eventTime;
+            mLastSpaceSwipeX = x;
+            mLastSpaceSwipeY = y;
+            return 1f;
+        }
+        final long dt = eventTime - mLastSpaceSwipeEventTime;
+        final int ddx = x - mLastSpaceSwipeX;
+        final int ddy = y - mLastSpaceSwipeY;
+        mLastSpaceSwipeEventTime = eventTime;
+        mLastSpaceSwipeX = x;
+        mLastSpaceSwipeY = y;
+        if (dt <= 0) return 1f;
+        final float velocity = (float) Math.hypot(ddx, ddy) / dt; // px/ms
+        if (velocity <= SPACE_SWIPE_ACCEL_THRESHOLD) return 1f;
+        final float over = velocity - SPACE_SWIPE_ACCEL_THRESHOLD;
+        return Math.min(1f + over * over * SPACE_SWIPE_ACCEL_SCALE, SPACE_SWIPE_ACCEL_MAX);
+    }
+
     private void onKeySwipe(final int code, final int x, final int y, final long eventTime) {
         final SettingsValues sv = Settings.getValues();
         final int fastTypingTimeout = 2 * sv.mKeyLongpressTimeout / 3;
@@ -962,6 +1000,12 @@ public final class PointerTracker implements PointerTrackerQueue.Element,
 
             // Touchpad mode
             mTouchpadHandler.enableTouchpadMove(x, y, sListener);
+
+            // Faster finger = more cursor movement per unit of travel, like mouse pointer
+            // acceleration (same idea Unexpected Keyboard uses) - shrinking the effective
+            // distance-per-step, rather than the fixed sPointerStep on its own, is what makes
+            // this feel accelerated instead of just linearly-fast.
+            final int sPointerStep = (int) (PointerTracker.sPointerStep / getSpaceSwipeAccelMultiplier(x, y, eventTime));
 
             // Vertical movement
             int stepsY = dY / sPointerStep;
@@ -1046,6 +1090,12 @@ public final class PointerTracker implements PointerTrackerQueue.Element,
         mInHorizontalSwipe = (newDirection == 2 || newDirection == 3);
         mInVerticalSwipe = (newDirection == 0 || newDirection == 1);
         key.setActiveT9SwipeDirection(newDirection);
+        // tick every time the selected direction changes, so dragging between directions (or
+        // back to center) is confirmed tactilely, not just visually - a distinct feel for
+        // "landed on a direction" vs "back to center/undecided" (see the CustomAction enum).
+        sListener.onCustomRequest(newDirection == Key.T9_SWIPE_DIRECTION_NONE
+                ? KeyboardActionListener.CustomAction.PERFORM_HAPTIC_CENTER
+                : KeyboardActionListener.CustomAction.PERFORM_HAPTIC_DIRECTION);
         // redraw the key itself (for the direction-quadrant indicator) and refresh the preview
         // bubble's content (full cross when back at center, single committed letter otherwise -
         // see KeyPreviewView.setT9CrossPreview)
