@@ -23,6 +23,9 @@
     >
         <!-- This should be aligned with KeyboardTheme.THEME_ID_* -->
         <item name="themeId">LXXBase</item>
+        <!-- See the matching comment in themes-rounded-base.xml's Keyboard.Rounded_Base. -->
+        <item name="keyboardLeftPadding">0%p</item>
+        <item name="keyboardRightPadding">0%p</item>
     </style>
     <style
         name="KeyboardView.LXX_Base"

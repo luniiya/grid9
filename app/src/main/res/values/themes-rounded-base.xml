@@ -24,6 +24,12 @@
     >
         <!-- This should be aligned with KeyboardTheme.THEME_ID_* -->
         <item name="themeId">RoundedBase</item>
+        <!-- The base Keyboard style (themes-common.xml) has an 8%+8% left/right side padding
+             left over from the legacy holo theme, never zeroed for the main keyboard here (only
+             the popup keys panel got that treatment below) - unlike top/bottom padding (~7%
+             combined), that's a big, lopsided chunk of width T9's grid doesn't need or want. -->
+        <item name="keyboardLeftPadding">0%p</item>
+        <item name="keyboardRightPadding">0%p</item>
     </style>
 
     <style

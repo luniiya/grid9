@@ -28,8 +28,17 @@
 
     <fraction name="config_keyboard_top_padding_holo">2.335%p</fraction>
     <fraction name="config_keyboard_bottom_padding_holo">4.669%p</fraction>
+    <!-- horizontalGap/verticalGap themselves stayed at their legacy holo % values (see
+         themes-common.xml) - they were tuned as a fraction of width/height respectively for a
+         wide flat QWERTY row, which doesn't hold for T9's 3-column grid. KeyboardParams.java now
+         derives the actual relative gaps from config_key_gap (a fixed dp value) divided by the
+         real width/height at parse time instead, so the two end up visually equal regardless of
+         aspect ratio/orientation - these two fractions are effectively unused now, left as-is in
+         case anything still reads them directly. -->
     <fraction name="config_key_vertical_gap_holo">3.527%p</fraction>
     <fraction name="config_key_horizontal_gap_holo">1.089%p</fraction>
+    <!-- Target on-screen key gap, equal in both directions - see KeyboardParams.java. -->
+    <dimen name="config_key_gap">2dp</dimen>
     <!-- config_popup_keys_keyboard_key_height x -0.5 -->
     <dimen name="config_popup_keys_keyboard_vertical_correction_holo">-26.4dp</dimen>
     <dimen name="config_key_preview_offset_holo">40.0dp</dimen>

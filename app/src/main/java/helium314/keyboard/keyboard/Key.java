@@ -330,17 +330,21 @@ public class Key implements Comparable<Key> {
 
         // get the "correct" float gap: may shift keys by one pixel, but results in more uniform gaps between keys
         final float horizontalGapFloat = isSpacer() ? 0 : (keyParams.mKeyboardParams.mRelativeHorizontalGap * keyParams.mKeyboardParams.mOccupiedWidth);
+        final float verticalGapFloat = isSpacer() ? 0 : (keyParams.mKeyboardParams.mRelativeVerticalGap * keyParams.mKeyboardParams.mOccupiedHeight);
         mHorizontalGap = Math.round(horizontalGapFloat);
-        mVerticalGap = Math.round(keyParams.mKeyboardParams.mRelativeVerticalGap * keyParams.mKeyboardParams.mOccupiedHeight);
+        mVerticalGap = Math.round(verticalGapFloat);
         mWidth = Math.round(keyParams.mAbsoluteWidth - horizontalGapFloat);
         // height is always rounded down, because rounding up may make the keyboard too high to fit, leading to issues
-        mHeight = (int) (keyParams.mAbsoluteHeight - keyParams.mKeyboardParams.mVerticalGap);
+        mHeight = (int) (keyParams.mAbsoluteHeight - verticalGapFloat);
         if (!isSpacer() && (mWidth == 0 || mHeight == 0)) {
             throw new IllegalStateException("key needs positive width and height");
         }
-        // Horizontal gap is divided equally to both sides of the key.
+        // Gap is divided equally to both sides of the key - horizontally this was already the
+        // case (mX offset by half the gap), but vertically mY used to be the raw, un-inset cell
+        // top with the *entire* gap squeezed only below the key instead, making the real vertical
+        // gap not match mVerticalGap at all and look inconsistent with the horizontal one.
         mX = Math.round(keyParams.xPos + horizontalGapFloat / 2);
-        mY = Math.round(keyParams.yPos);
+        mY = Math.round(keyParams.yPos + verticalGapFloat / 2);
         mHitBox.set(Math.round(keyParams.xPos), Math.round(keyParams.yPos), Math.round(keyParams.xPos + keyParams.mAbsoluteWidth) + 1,
                 Math.round(keyParams.yPos + keyParams.mAbsoluteHeight));
         mHashCode = computeHashCode(this);

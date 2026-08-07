@@ -89,6 +89,40 @@ HeliBoard builds each keyboard row by merging two independently-defined layouts 
 - Set as active IME after install: `adb shell ime enable grid9.keyboard.debug/helium314.keyboard.latin.LatinIME && adb shell ime set grid9.keyboard.debug/helium314.keyboard.latin.LatinIME`
 - To reset to fresh defaults (e.g. after changing a `Defaults.kt` value): `adb shell pm clear grid9.keyboard.debug`
 
+## Layout-first language management
+HeliBoard's stock model is language-first: `LanguageScreen.kt` lists every known locale, and
+tapping one opens `SubtypeScreen.kt` to pick that language's one main layout. We want the
+opposite for grid9: pick a T9 *layout* (a key-to-character grouping scheme, see T9Mapping.kt),
+toggle it on/off, and choose which language(s) use it - multiple languages can share one layout
+at once, default = device's language. Only one layout exists so far ("Latin International" /
+internal name `"t9"`), since T9Mapping's groupings are Latin-alphabet-specific; more scripts would
+each need their own T9Mapping variant before getting their own entry here.
+
+This is a thin layer on top of the existing subtype system, not a replacement for it - enabling a
+language under a layout just creates/enables a normal additional subtype whose main layout name is
+that layout's internal name, via the same `SubtypeUtilsAdditional`/`SubtypeSettings` functions
+`SubtypeScreen.kt` already uses. Dictionaries, autocorrect, etc. all key off subtypes and keep
+working unmodified.
+
+- `T9LayoutUtils.kt` - the registry (`T9Layouts.ALL`) and enable/disable logic (`enableLocale`,
+  `disableLocale`, `setLayoutEnabled`, `candidateLocales` - currently Latin-script locales
+  HeliBoard already has resource subtypes for).
+- `T9LayoutsScreen.kt` - top-level list of layouts, each with an on/off `Switch`. Off disables every
+  locale enabled under that layout; on (from fully-off) enables just the device's default locale.
+- `T9LayoutLanguagesScreen.kt` - per-layout language picker, multi-select `Switch` per locale.
+- Wired in as the *main* entry point: `MainSettingsScreen`'s "Language" row now navigates to
+  `SettingsDestination.T9Layouts` instead of the old `SettingsDestination.Languages`. The old
+  `LanguageScreen`/`SubtypeScreen` screens and their routes are untouched and still reachable by
+  route if ever needed (e.g. per-language popup-order/secondary-layout tweaks aren't exposed
+  through the new screens yet) - just not the primary path anymore.
+- Caution found while building this: our `main/t9.json` layout reuses the literal name `"t9"`,
+  which collides with a handful of pre-existing stock HeliBoard resource subtypes in `method.xml`
+  that also reference `MAIN:t9` or `MAIN:t9+` (e.g. Bengali khipro) - those are a different,
+  legacy, phone-dialpad-predictive-text layout, not ours. `T9LayoutUtils` deliberately never reads
+  from those resource subtypes - it only manages subtypes *it* created (explicit `MAIN:t9` in the
+  additional-subtype extra value), so this collision shouldn't matter in practice, but don't
+  assume "locale already has a `t9` resource subtype" means "already using our T9 layout."
+
 ## Testing
 **The user handles ALL interactive testing on the emulator/device themselves.** This has been stated multiple times and is not a soft preference — do not simulate taps/swipes via `adb shell input tap`/`input swipe` to check whether a feature "works" from the user's perspective, and do not treat a screenshot you took as verification (the user has explicitly flagged the screenshot-reading tool as unreliable for this project). It is fine, and often necessary for real debugging, to use `adb logcat` and to add/read targeted `Log.d` statements to trace *why* something is happening internally (this has found real bugs, e.g. the `UniqueKeysCache` equals/hashCode bug) — that's backend investigation, not UX verification, and is welcome. But the actual "does this look/feel right" call is always the user's, on real hardware/emulator interaction, not something to substitute with a synthetic tap sequence or a self-authored screenshot review. When in doubt, add logging and ask the user to trigger the interaction themselves, then read the logs afterward.
 

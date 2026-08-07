@@ -30,6 +30,8 @@ import helium314.keyboard.settings.screens.PersonalDictionaryScreen
 import helium314.keyboard.settings.screens.PreferencesScreen
 import helium314.keyboard.settings.screens.SecondaryLayoutScreen
 import helium314.keyboard.settings.screens.SubtypeScreen
+import helium314.keyboard.settings.screens.T9LayoutLanguagesScreen
+import helium314.keyboard.settings.screens.T9LayoutsScreen
 import helium314.keyboard.settings.screens.TextCorrectionScreen
 import helium314.keyboard.settings.screens.ToolbarScreen
 import helium314.keyboard.settings.screens.gesturedata.GestureDataScreen
@@ -75,7 +77,7 @@ fun SettingsNavHost(
                 onClickDataGathering = { navController.navigate(SettingsDestination.DataGathering) },
                 onClickAdvanced = { navController.navigate(SettingsDestination.Advanced) },
                 onClickAppearance = { navController.navigate(SettingsDestination.Appearance) },
-                onClickLanguage = { navController.navigate(SettingsDestination.Languages) },
+                onClickLanguage = { navController.navigate(SettingsDestination.T9Layouts) },
                 onClickLayouts = { navController.navigate(SettingsDestination.Layouts) },
                 onClickDictionaries = { navController.navigate(SettingsDestination.Dictionaries) },
                 onClickBack = ::goBack,
@@ -124,6 +126,15 @@ fun SettingsNavHost(
         composable(SettingsDestination.Languages) {
             LanguageScreen(onClickBack = ::goBack)
         }
+        composable(SettingsDestination.T9Layouts) {
+            T9LayoutsScreen(onClickBack = ::goBack)
+        }
+        composable(SettingsDestination.T9LayoutLanguages + "{layout}") {
+            T9LayoutLanguagesScreen(
+                layoutName = it.arguments?.getString("layout")!!,
+                onClickBack = ::goBack
+            )
+        }
         composable(SettingsDestination.Dictionaries) {
             DictionaryScreen(onClickBack = ::goBack)
         }
@@ -163,6 +174,8 @@ object SettingsDestination {
     const val Languages = "languages"
     const val Subtype = "subtype/"
     const val Layouts = "layouts"
+    const val T9Layouts = "t9_layouts"
+    const val T9LayoutLanguages = "t9_layout_languages/"
     const val Dictionaries = "dictionaries"
     val navTarget = MutableStateFlow(Settings)
 

@@ -240,10 +240,18 @@ public class KeyboardParams {
             mDefaultAbsoluteKeyWidth = (int) (mDefaultKeyWidth * mBaseWidth);
             mAbsolutePopupKeyWidth = (int) (alphaSymbolKeyWidth * mBaseWidth);
 
-            mRelativeHorizontalGap = keyboardAttr.getFraction(
-                    R.styleable.Keyboard_horizontalGap, 1, 1, 0) * sv.mKeyGapScale;
-            mRelativeVerticalGap = keyboardAttr.getFraction(
-                    R.styleable.Keyboard_verticalGap, 1, 1, 0) * sv.mKeyGapScale;
+            // horizontalGap/verticalGap (the styleable attrs, still read further down the
+            // pipeline as fractions of width/height respectively - see Key.java and
+            // KeyboardBuilder.kt) used to come straight from the legacy holo % values, which
+            // were tuned for a wide flat QWERTY row where width >> height per key. T9's grid is
+            // only 3 columns over several rows, so that ratio doesn't hold and the two gaps
+            // ended up visibly different sizes. Deriving the relative gaps from a single fixed
+            // dp target instead - divided by the *actual* width/height here - keeps them
+            // equal in absolute pixels always, regardless of aspect ratio/orientation/height
+            // scale, rather than needing the fractions re-tuned by hand for one specific case.
+            final float targetGapPx = context.getResources().getDimension(R.dimen.config_key_gap);
+            mRelativeHorizontalGap = (width > 0 ? targetGapPx / width : 0) * sv.mKeyGapScale;
+            mRelativeVerticalGap = (height > 0 ? targetGapPx / height : 0) * sv.mKeyGapScale;
             mHorizontalGap = (int) (mRelativeHorizontalGap * width);
             mVerticalGap = (int) (mRelativeVerticalGap * height);
 

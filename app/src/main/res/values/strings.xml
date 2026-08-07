@@ -810,6 +810,8 @@ New dictionary:
     <string name="dialog_close">Close</string>
     <!-- Hint for users to tap the languages for settings -->
     <string name="text_tap_languages">Tap the language to open settings</string>
+    <!-- Hint for users to tap a T9 layout to choose which languages use it -->
+    <string name="text_tap_layouts">Tap a layout to choose its languages</string>
     <!-- Title of internal InputMethodPicker, strings should be same as the ones from Android system -->
     <string name="select_input_method">Choose input method</string>
     <!-- Settings screen title for appearance preferences -->

@@ -86,13 +86,13 @@ class KeyboardParser(private val params: KeyboardParams, private val context: Co
                 row.forEach { it.mHeight *= if (i == keysInRows.lastIndex) bottomRowScale else otherRowScale }
             }
         }
-        // T9: add visible gaps between keys for a grid look. Height is left to the normal
-        // row-distribution logic above (heightRescale) so the grid fills the available
-        // keyboard area instead of being forced to an arbitrary size.
-        if (params.mId.subtype.mainLayoutName.startsWith("t9")) {
-            params.mRelativeHorizontalGap = 0.03f
-            params.mRelativeVerticalGap = 0.03f
-        }
+        // Note: T9's key gap is NOT set here (used to be a hardcoded 0.03f/0.03f "3% of width /
+        // 3% of height" hack) - that blindly applied the same percentage to two very different
+        // base dimensions, which is exactly what made the horizontal and vertical gaps look
+        // inconsistent. It silently overrode the real fix every time. The gap is now derived
+        // once, correctly, in KeyboardParams.readAttributes() from a single fixed dp target
+        // (config_key_gap) divided by the actual width/height, so it's equal in both directions
+        // regardless of aspect ratio - see AGENTS.md.
 
         return keysInRows
     }
