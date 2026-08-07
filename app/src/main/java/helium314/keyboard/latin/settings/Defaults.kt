@@ -46,8 +46,10 @@ object Defaults {
     private const val DEFAULT_SIZE_SCALE = 1.0f // 100%
     const val PREF_THEME_STYLE = KeyboardTheme.STYLE_MATERIAL
     fun PREF_ICON_STYLE(prefs: SharedPreferences) = prefs.getString(Settings.PREF_THEME_STYLE, PREF_THEME_STYLE)!!
-    const val PREF_THEME_COLORS = KeyboardTheme.THEME_LIGHT
-    const val PREF_THEME_COLORS_NIGHT = KeyboardTheme.THEME_DARK
+    // Follow the system's Material You palette by default (falls back to light/dark automatically
+    // on pre-Android-12 devices, see KeyboardTheme.getThemeColors).
+    const val PREF_THEME_COLORS = KeyboardTheme.THEME_DYNAMIC
+    const val PREF_THEME_COLORS_NIGHT = KeyboardTheme.THEME_DYNAMIC
     const val PREF_THEME_KEY_BORDERS = true
     @JvmField
     val PREF_THEME_DAY_NIGHT = Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q

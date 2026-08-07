@@ -171,6 +171,10 @@ public final class PointerTracker implements PointerTrackerQueue.Element,
     // true if a keyswipe gesture is enabled and warranted.
     private boolean mKeySwipeAllowed = false;
     private static boolean sInKeySwipe = false;
+    // T9 "selection mode": which direction is currently indicated while the finger is down and
+    // dragging (can change freely, e.g. up then down, without releasing). Nothing is committed
+    // until release - see onT9KeySwipe and the T9 branch of onUpEventInternal.
+    private int mT9SelectedDirection = Key.T9_SWIPE_DIRECTION_NONE;
 
     // Touchpad mode for cursor control
     private final TouchpadHandler mTouchpadHandler = new TouchpadHandler();
@@ -718,6 +722,7 @@ public final class PointerTracker implements PointerTrackerQueue.Element,
         if (key != null && (isSwiper(key.getCode()) || isT9Swiper(key)) && !sInGesture) {
             mKeySwipeAllowed = true;
             sInKeySwipe = true;
+            mT9SelectedDirection = Key.T9_SWIPE_DIRECTION_NONE;
         }
         mKeyboardLayoutHasBeenChanged = false;
         mIsTrackingForActionDisabled = false;
@@ -999,43 +1004,39 @@ public final class PointerTracker implements PointerTrackerQueue.Element,
         }
     }
 
+    /**
+     * "Selection mode": while the finger is down and dragging, this just tracks which of the
+     * 4 directions (if any) is currently indicated - it can change freely (e.g. up then down)
+     * without releasing, same idea as long-press popup key selection. Nothing is actually typed
+     * here; the currently-selected direction is committed on release, see onUpEventInternal.
+     */
     private void onT9KeySwipe(@Nullable final Key key, final int x, final int y, final long eventTime) {
         if (key == null) return;
-        final int[] codes = key.getT9DirectionalCodes();
-        if (codes == null) return;
+        if (key.getT9DirectionalCodes() == null) return;
         final int fastTypingTimeout = 2 * Settings.getValues().mKeyLongpressTimeout / 3;
         if (SystemClock.elapsedRealtime() < mStartTime + fastTypingTimeout && sTypingTimeRecorder.isInFastTyping(eventTime))
             return;
-        int dX = x - mStartX;
-        int dY = y - mStartY;
-        int stepsX = dX / sPointerStep;
-        int stepsY = dY / sPointerStep;
+        final int dX = x - mStartX;
+        final int dY = y - mStartY;
+        final int stepsX = dX / sPointerStep;
+        final int stepsY = dY / sPointerStep;
 
-        // Direction locking: once a direction is chosen, stay locked to it
-        if (!mInHorizontalSwipe && !mInVerticalSwipe) {
-            if (abs(dX) > abs(dY) && abs(stepsX) > 0) {
-                mInHorizontalSwipe = true;
-                sTimerProxy.cancelKeyTimersOf(this);
-                // Send appropriate left/right code immediately
-                final boolean isRight = dX > 0;
-                int code = isRight ? codes[3] : codes[2]; // right=idx3, left=idx2
-                key.setActiveT9SwipeDirection(isRight ? 3 : 2);
-                sDrawingProxy.onKeyPressed(key, false); // redraw to show the direction indicator
-                if (code != KeyCode.NOT_SPECIFIED) {
-                    sListener.onCodeInput(code, x, y, false);
-                }
-            } else if (abs(dY) > abs(dX) && abs(stepsY) > 0) {
-                mInVerticalSwipe = true;
-                sTimerProxy.cancelKeyTimersOf(this);
-                final boolean isDown = dY > 0;
-                int code = isDown ? codes[1] : codes[0]; // down=idx1, up=idx0
-                key.setActiveT9SwipeDirection(isDown ? 1 : 0);
-                sDrawingProxy.onKeyPressed(key, false); // redraw to show the direction indicator
-                if (code != KeyCode.NOT_SPECIFIED) {
-                    sListener.onCodeInput(code, x, y, false);
-                }
-            }
+        final int newDirection;
+        if (abs(dX) > abs(dY) && abs(stepsX) > 0) {
+            newDirection = (dX > 0) ? 3 : 2; // right : left
+        } else if (abs(dY) > abs(dX) && abs(stepsY) > 0) {
+            newDirection = (dY > 0) ? 1 : 0; // down : up
+        } else {
+            newDirection = Key.T9_SWIPE_DIRECTION_NONE; // back near the center - no direction yet
         }
+        if (newDirection == mT9SelectedDirection) return;
+
+        sTimerProxy.cancelKeyTimersOf(this);
+        mT9SelectedDirection = newDirection;
+        mInHorizontalSwipe = (newDirection == 2 || newDirection == 3);
+        mInVerticalSwipe = (newDirection == 0 || newDirection == 1);
+        key.setActiveT9SwipeDirection(newDirection);
+        sDrawingProxy.onKeyPressed(key, false); // redraw to show the direction indicator
     }
 
     private void onMoveEventInternal(final int x, final int y, final long eventTime) {
@@ -1156,7 +1157,17 @@ public final class PointerTracker implements PointerTrackerQueue.Element,
                 mInHorizontalSwipe = false;
                 mInVerticalSwipe = false;
                 if (currentKey != null && currentKey.isT9Key()) {
-                    // T9 key swipe: consume, nothing more to do
+                    // Commit whatever direction was selected at the moment of release - not
+                    // necessarily the first direction the user dragged toward.
+                    final int[] codes = currentKey.getT9DirectionalCodes();
+                    final int direction = mT9SelectedDirection;
+                    mT9SelectedDirection = Key.T9_SWIPE_DIRECTION_NONE;
+                    if (codes != null && direction != Key.T9_SWIPE_DIRECTION_NONE) {
+                        final int code = codes[direction];
+                        if (code != KeyCode.NOT_SPECIFIED) {
+                            sListener.onCodeInput(code, x, y, false);
+                        }
+                    }
                     callListenerOnRelease(currentKey, currentKey.getCode(), false);
                     return;
                 }
