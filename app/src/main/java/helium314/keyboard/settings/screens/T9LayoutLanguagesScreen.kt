@@ -19,6 +19,7 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import helium314.keyboard.latin.common.LocaleUtils.localizedDisplayName
 import helium314.keyboard.latin.utils.Log
+import helium314.keyboard.latin.utils.T9Layout
 import helium314.keyboard.latin.utils.T9LayoutUtils
 import helium314.keyboard.latin.utils.T9Layouts
 import helium314.keyboard.latin.utils.getActivity
@@ -51,12 +52,12 @@ fun T9LayoutLanguagesScreen(
         filteredItems = { term ->
             sortedLocales.filter { it.localizedDisplayName(ctx.resources).startsWith(term, true) }
         },
-        itemContent = { LocaleRow(it, it in enabledLocales, layoutName) }
+        itemContent = { LocaleRow(it, it in enabledLocales, layout) }
     )
 }
 
 @Composable
-private fun LocaleRow(locale: Locale, isEnabled: Boolean, layoutName: String) {
+private fun LocaleRow(locale: Locale, isEnabled: Boolean, layout: T9Layout) {
     val ctx = LocalContext.current
     Row(
         verticalAlignment = Alignment.CenterVertically,
@@ -72,8 +73,8 @@ private fun LocaleRow(locale: Locale, isEnabled: Boolean, layoutName: String) {
         Switch(
             checked = isEnabled,
             onCheckedChange = {
-                if (it) T9LayoutUtils.enableLocale(ctx, layoutName, locale)
-                else T9LayoutUtils.disableLocale(ctx, layoutName, locale)
+                if (it) T9LayoutUtils.enableLocale(ctx, layout, locale)
+                else T9LayoutUtils.disableLocale(ctx, layout.internalName, locale)
             }
         )
     }

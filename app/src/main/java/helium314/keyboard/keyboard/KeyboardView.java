@@ -423,6 +423,29 @@ public class KeyboardView extends View {
         float labelX = centerX;
         float labelBaseline = centerY;
         final String label = key.getLabel();
+        final Integer faceIconResId = label != null && label.length() == 1
+                ? T9Mapping.INSTANCE.getFaceIconResId(label.charAt(0)) : null;
+        if (faceIconResId != null) {
+            // This key's idle face is a single dedicated icon (see T9Mapping.getFaceIconResId)
+            // instead of the normal T9 label/hint - draw it centered and skip everything else
+            // below (label, hint, popup indicator), same positioning convention as the normal
+            // icon-key draw path further down.
+            final Drawable faceIconSrc = androidx.core.content.ContextCompat.getDrawable(getContext(), faceIconResId);
+            final Drawable faceIcon = faceIconSrc == null ? null : faceIconSrc.mutate();
+            if (faceIcon != null) {
+                final int iconWidth = (int) (Math.min(faceIcon.getIntrinsicWidth(), keyWidth) * mIconScaleFactor);
+                final int iconHeight = (int) (faceIcon.getIntrinsicHeight() * mIconScaleFactor);
+                final int iconX = (keyWidth - iconWidth) / 2;
+                final int iconY = (keyHeight - iconHeight) / 2;
+                setKeyIconColor(key, faceIcon, keyboard);
+                helium314.keyboard.latin.utils.Log.d("T9FaceIconDebug", "intrinsicW=" + faceIcon.getIntrinsicWidth()
+                        + " intrinsicH=" + faceIcon.getIntrinsicHeight() + " scale=" + mIconScaleFactor
+                        + " iconW=" + iconWidth + " iconH=" + iconHeight + " iconX=" + iconX + " iconY=" + iconY
+                        + " keyW=" + keyWidth + " keyH=" + keyHeight + " class=" + faceIcon.getClass().getSimpleName());
+                drawIcon(canvas, faceIcon, iconX, iconY, iconWidth, iconHeight);
+            }
+            return;
+        }
         final boolean isBlankT9Label = label != null && label.length() == 1
                 && T9Mapping.INSTANCE.isBlankLabel(label.charAt(0));
         if (label != null && key.isT9Prototyped()) {

@@ -85,7 +85,7 @@ private fun T9LayoutRow(layout: T9Layout) {
         }
         Switch(
             checked = enabledLocales.isNotEmpty(),
-            onCheckedChange = { T9LayoutUtils.setLayoutEnabled(ctx, layout.internalName, it) }
+            onCheckedChange = { T9LayoutUtils.setLayoutEnabled(ctx, layout, it) }
         )
     }
 }

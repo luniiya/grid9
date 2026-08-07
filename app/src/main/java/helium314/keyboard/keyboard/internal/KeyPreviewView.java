@@ -45,6 +45,11 @@ public class KeyPreviewView extends TextView {
     private char mT9Up, mT9Left, mT9Center, mT9Right;
     private String mT9Digit = "";
     private final Paint mT9Paint = new Paint(Paint.ANTI_ALIAS_FLAG);
+    // Set instead of the corresponding mT9Up/Left/Right/Center char (which stays ' ', so the
+    // text draw is a no-op there) for positions whose code is an action rather than a real
+    // character - e.g. the bottom-left "modes" key's emoji/clipboard/layout-cycle actions read
+    // much better as real icons than as a stand-in glyph. See T9Mapping.getActionIconName.
+    private Drawable mT9UpIcon, mT9LeftIcon, mT9RightIcon, mT9CenterIcon, mT9DigitIcon;
 
     public KeyPreviewView(final Context context, final AttributeSet attrs) {
         this(context, attrs, 0);
@@ -58,7 +63,7 @@ public class KeyPreviewView extends TextView {
 
     public void setPreviewVisual(final Key key, final KeyboardIconsSet iconsSet, final KeyDrawParams drawParams) {
         if (key.isT9Prototyped()) {
-            setT9CrossPreview(key, drawParams);
+            setT9CrossPreview(key, iconsSet, drawParams);
             return;
         }
         mIsT9Cross = false;
@@ -85,30 +90,34 @@ public class KeyPreviewView extends TextView {
      *  commit, shown big in the (already-larger) center slot with the other 4 positions blank.
      *  Actual drawing happens in {@link #onDraw}, since each position needs its own anchor
      *  point on the circle rather than flowing as text. */
-    private void setT9CrossPreview(final Key key, final KeyDrawParams drawParams) {
+    private void setT9CrossPreview(final Key key, final KeyboardIconsSet iconsSet, final KeyDrawParams drawParams) {
         mIsT9Cross = true;
         setCompoundDrawables(null, null, null, null);
         setText(null); // nothing for the normal TextView draw path to show
 
-        final String label = key.getLabel();
         final int[] dirs = key.getT9DirectionalCodes(); // [up, down, left, right]
         final int activeDirection = key.getActiveT9SwipeDirection();
+        mT9UpIcon = mT9LeftIcon = mT9RightIcon = mT9CenterIcon = mT9DigitIcon = null;
         if (activeDirection == Key.T9_SWIPE_DIRECTION_NONE) {
             // centered/undecided: show the full cross. centerCode is always meaningful here
             // (setT9CrossPreview only runs for prototyped keys, which by definition have a
             // center override). Case is whatever T9Mapping assigned for the current shift
             // state - not forced here.
-            mT9Center = toDisplayChar(key.getT9CenterCode());
-            mT9Up = toDisplayChar(dirs[0]);
-            mT9Left = toDisplayChar(dirs[2]);
-            mT9Right = toDisplayChar(dirs[3]);
-            mT9Digit = label;
+            mT9Center = resolveIconOrChar(key.getT9CenterCode(), iconsSet, drawParams, icon -> mT9CenterIcon = icon);
+            mT9Up = resolveIconOrChar(dirs[0], iconsSet, drawParams, icon -> mT9UpIcon = icon);
+            mT9Left = resolveIconOrChar(dirs[2], iconsSet, drawParams, icon -> mT9LeftIcon = icon);
+            mT9Right = resolveIconOrChar(dirs[3], iconsSet, drawParams, icon -> mT9RightIcon = icon);
+            // Bottom "digit" slot: what swiping down actually commits, i.e. dirs[1] - for the 7
+            // letter keys that's always their own digit (see T9Mapping.MAPPING), so this reads
+            // the same as before for them, but it's also correct for keys where down is a real
+            // action rather than the digit (e.g. the bottom-left "modes" key).
+            mT9Digit = "";
+            final char digitChar = resolveIconOrChar(dirs[1], iconsSet, drawParams, icon -> mT9DigitIcon = icon);
+            if (mT9DigitIcon == null && digitChar != ' ') mT9Digit = String.valueOf(digitChar);
         } else {
             // a direction is locked in: show only what would actually be committed if released
             // right now, same convention as key.getT9DirectionalCodes()' [up, down, left, right].
-            final int committedCode = activeDirection == 1 /* down */
-                    ? label.charAt(0) : dirs[activeDirection];
-            mT9Center = toDisplayChar(committedCode);
+            mT9Center = resolveIconOrChar(dirs[activeDirection], iconsSet, drawParams, icon -> mT9CenterIcon = icon);
             mT9Up = mT9Left = mT9Right = ' ';
             mT9Digit = "";
         }
@@ -117,6 +126,27 @@ public class KeyPreviewView extends TextView {
         mT9Paint.setTypeface(key.selectPreviewTypeface(drawParams));
         mT9Paint.setColor(drawParams.mPreviewTextColor);
         mT9Paint.setTextSize(key.selectTextSize(drawParams) * fontMultiplier * 0.55f);
+    }
+
+    /** Resolves [code] to an icon via [iconSetter] (leaving the returned char blank) when
+     *  T9Mapping knows an icon for it, otherwise returns the normal display character. */
+    private char resolveIconOrChar(final int code, final KeyboardIconsSet iconsSet, final KeyDrawParams drawParams, final java.util.function.Consumer<Drawable> iconSetter) {
+        if (code == KeyCode.NOT_SPECIFIED) return toDisplayChar(code);
+        final Integer directResId = T9Mapping.INSTANCE.getActionIconResId(code);
+        final String iconName = T9Mapping.INSTANCE.getActionIconName(code);
+        Drawable icon = null;
+        if (directResId != null) {
+            final Drawable src = androidx.core.content.ContextCompat.getDrawable(getContext(), directResId);
+            icon = src == null ? null : src.mutate();
+        } else if (iconName != null) {
+            icon = iconsSet.getNewDrawable(iconName, getContext()); // already mutated, see KeyboardIconsSet.getNewDrawable
+        }
+        if (icon != null) {
+            icon.setColorFilter(drawParams.mPreviewTextColor, android.graphics.PorterDuff.Mode.SRC_IN);
+            iconSetter.accept(icon);
+            return ' ';
+        }
+        return toDisplayChar(code);
     }
 
     /** A not-yet-assigned direction (NOT_SPECIFIED) shows as blank rather than a garbage glyph;
@@ -138,19 +168,34 @@ public class KeyPreviewView extends TextView {
         final float sideOffset = radius * 0.68f;
         final float upOffset = radius * 0.68f;
         final float digitOffset = radius * 0.68f;
+        final float iconSize = radius * 0.5f;
 
         final float halfHeight = -(mT9Paint.ascent() + mT9Paint.descent()) / 2f;
-        canvas.drawText(String.valueOf(mT9Up), cx, cy - upOffset + halfHeight, mT9Paint);
-        canvas.drawText(String.valueOf(mT9Left), cx - sideOffset, cy + halfHeight, mT9Paint);
-        canvas.drawText(String.valueOf(mT9Right), cx + sideOffset, cy + halfHeight, mT9Paint);
-        canvas.drawText(mT9Digit, cx, cy + digitOffset + halfHeight, mT9Paint);
+        if (mT9UpIcon != null) drawCenteredIcon(canvas, mT9UpIcon, cx, cy - upOffset, iconSize);
+        else canvas.drawText(String.valueOf(mT9Up), cx, cy - upOffset + halfHeight, mT9Paint);
+        if (mT9LeftIcon != null) drawCenteredIcon(canvas, mT9LeftIcon, cx - sideOffset, cy, iconSize);
+        else canvas.drawText(String.valueOf(mT9Left), cx - sideOffset, cy + halfHeight, mT9Paint);
+        if (mT9RightIcon != null) drawCenteredIcon(canvas, mT9RightIcon, cx + sideOffset, cy, iconSize);
+        else canvas.drawText(String.valueOf(mT9Right), cx + sideOffset, cy + halfHeight, mT9Paint);
+        if (mT9DigitIcon != null) drawCenteredIcon(canvas, mT9DigitIcon, cx, cy + digitOffset, iconSize);
+        else canvas.drawText(mT9Digit, cx, cy + digitOffset + halfHeight, mT9Paint);
 
         // center is the tap action - make it stand out from the 4 swipe positions
-        final float baseSize = mT9Paint.getTextSize();
-        mT9Paint.setTextSize(baseSize * 1.35f);
-        final float centerHalfHeight = -(mT9Paint.ascent() + mT9Paint.descent()) / 2f;
-        canvas.drawText(String.valueOf(mT9Center), cx, cy + centerHalfHeight, mT9Paint);
-        mT9Paint.setTextSize(baseSize);
+        if (mT9CenterIcon != null) {
+            drawCenteredIcon(canvas, mT9CenterIcon, cx, cy, iconSize * 1.35f);
+        } else {
+            final float baseSize = mT9Paint.getTextSize();
+            mT9Paint.setTextSize(baseSize * 1.35f);
+            final float centerHalfHeight = -(mT9Paint.ascent() + mT9Paint.descent()) / 2f;
+            canvas.drawText(String.valueOf(mT9Center), cx, cy + centerHalfHeight, mT9Paint);
+            mT9Paint.setTextSize(baseSize);
+        }
+    }
+
+    private static void drawCenteredIcon(final Canvas canvas, final Drawable icon, final float cx, final float cy, final float size) {
+        final int half = (int) (size / 2f);
+        icon.setBounds((int) (cx - half), (int) (cy - half), (int) (cx + half), (int) (cy + half));
+        icon.draw(canvas);
     }
 
     private void setTextAndScaleX(final String text) {

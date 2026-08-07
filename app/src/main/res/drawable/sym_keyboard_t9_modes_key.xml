@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Idle-face icon for the bottom-left "modes" T9 key (emoji/clipboard/layout-cycle) - a plain
+     "+". Same 24x24-viewport convention as every other working keyboard icon in this app
+     (e.g. sym_keyboard_clipboard_lxx.xml) - unlike the 960-viewport Material Symbols format,
+     which wasn't rendering here. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <path
+        android:fillColor="#FFF"
+        android:pathData="M11,5H13V11H19V13H13V19H11V13H5V11H11V5Z"/>
+</vector>

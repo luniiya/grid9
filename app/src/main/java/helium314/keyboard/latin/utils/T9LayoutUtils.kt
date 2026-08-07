@@ -20,12 +20,25 @@ import java.util.Locale
  * this layout's [T9Layout.internalName], created/enabled/disabled through the same
  * SubtypeUtilsAdditional/SubtypeSettings functions the per-language screens use.
  */
-data class T9Layout(val internalName: String, val displayName: String)
+/**
+ * [internalName] doubles as the MAIN layout name (see assets/layouts/main/<internalName>.json) -
+ * every T9 layout needs its own even if the digit grid content is identical to another one,
+ * since it's the only thing that keeps enabled locales under different layouts from colliding
+ * (see T9LayoutUtils.getEnabledLocales). Must start with "t9" - KeyboardParser.kt's
+ * createRows() branches on that prefix to load the T9 functional-layout path at all.
+ * [functionalLayoutName] is the FUNCTIONAL layout file to pair with it; null means the original
+ * default ("functional_keys_t9").
+ */
+data class T9Layout(val internalName: String, val displayName: String, val functionalLayoutName: String? = null)
 
 object T9Layouts {
-    // Only one T9 layout exists so far - T9Mapping's key groupings are Latin-alphabet-specific.
-    // Add more entries here once other scripts get their own T9Mapping variant.
-    val ALL = listOf(T9Layout("t9", "Latin International"))
+    // T9Mapping's key groupings are Latin-alphabet-specific, so every layout here is a Latin
+    // variant for now - they differ only in their functional keys, not the digit grid itself.
+    // Add non-Latin entries once other scripts get their own T9Mapping variant.
+    val ALL = listOf(
+        T9Layout("t9", "Latin Normal"),
+        T9Layout("t9computer", "Latin Computer", functionalLayoutName = "functional_keys_t9computer"),
+    )
 }
 
 object T9LayoutUtils {
@@ -38,12 +51,14 @@ object T9LayoutUtils {
 
     fun isLayoutEnabled(layoutName: String): Boolean = getEnabledLocales(layoutName).isNotEmpty()
 
-    /** Enables [locale] under [layoutName], creating the backing additional subtype if it
-     *  doesn't exist yet. No-op if already enabled. */
-    fun enableLocale(context: Context, layoutName: String, locale: Locale) {
-        if (locale in getEnabledLocales(layoutName)) return
+    /** Enables [locale] under [layout], creating the backing additional subtype if it doesn't
+     *  exist yet (with [T9Layout.functionalLayoutName] set on it, if any). No-op if already
+     *  enabled. */
+    fun enableLocale(context: Context, layout: T9Layout, locale: Locale) {
+        if (locale in getEnabledLocales(layout.internalName)) return
         val from = SettingsSubtype(locale, "")
-        val to = from.withLayout(LayoutType.MAIN, layoutName)
+        var to = from.withLayout(LayoutType.MAIN, layout.internalName)
+        if (layout.functionalLayoutName != null) to = to.withLayout(LayoutType.FUNCTIONAL, layout.functionalLayoutName)
         SubtypeUtilsAdditional.changeAdditionalSubtype(from, to, context)
         SubtypeSettings.addEnabledSubtype(context.prefs(), to.toAdditionalSubtype())
     }
@@ -58,12 +73,12 @@ object T9LayoutUtils {
     /** Layout-level toggle: turning off disables every locale currently enabled under this
      *  layout; turning on (when nothing is enabled yet) enables just the device's default
      *  language, per the "default should be device's default language" requirement. */
-    fun setLayoutEnabled(context: Context, layoutName: String, enabled: Boolean) {
+    fun setLayoutEnabled(context: Context, layout: T9Layout, enabled: Boolean) {
         if (enabled) {
-            if (getEnabledLocales(layoutName).isEmpty())
-                enableLocale(context, layoutName, defaultDeviceLocale())
+            if (getEnabledLocales(layout.internalName).isEmpty())
+                enableLocale(context, layout, defaultDeviceLocale())
         } else {
-            getEnabledLocales(layoutName).forEach { disableLocale(context, layoutName, it) }
+            getEnabledLocales(layout.internalName).forEach { disableLocale(context, layout.internalName, it) }
         }
     }
 

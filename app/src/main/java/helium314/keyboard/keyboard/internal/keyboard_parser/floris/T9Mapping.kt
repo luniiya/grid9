@@ -31,6 +31,17 @@ object T9Mapping {
         COMBINING_CIRCUMFLEX to 'ˆ', // ˆ MODIFIER LETTER CIRCUMFLEX ACCENT
     )
 
+    // Same idea as COMBINING_DISPLAY_GLYPH above, but for action codes (emoji picker, clipboard,
+    // app-layout cycling) on the bottom-left "modes" key - these aren't real characters, so
+    // toDisplayChar needs a representative glyph to show in the idle label and cross-preview
+    // bubble instead of garbage from casting a negative code straight to Char.
+    private val ACTION_DISPLAY_GLYPH = mapOf(
+        KeyCode.EMOJI to '☺',
+        KeyCode.CLIPBOARD to '⎘', // clipboard/paste-register symbol - Char can't hold the real 📋 emoji (outside the BMP)
+        KeyCode.T9_NEXT_LAYOUT to '▲',
+        KeyCode.T9_PREV_LAYOUT to '▼',
+    )
+
     // Opinionated grid9 layout: every letter key taps to its primary letter, the 3 remaining
     // letters are on up/left/right, and swiping down always gives the digit itself (moved off
     // center, since digits are rare). [up, down, left, right]. Center tap is [CENTER_OVERRIDES].
@@ -57,12 +68,10 @@ object T9Mapping {
         '8' to intArrayOf('w'.code, '8'.code, 'v'.code, 'x'.code),
         '9' to intArrayOf(','.code, '9'.code, 'z'.code, '.'.code),
         '0' to intArrayOf('+'.code, '0'.code, ' '.code, '-'.code),
-        // Bottom-left key: intentionally blank for now (content TBD) - still a structural T9 key
-        // (isT9Key() stays true via this entry existing) but with nothing assigned to any
-        // direction, and no CENTER_OVERRIDE, so it's inert and isT9Prototyped() stays false (no
-        // cross-preview bubble). Rendered with no visible label - see T9Mapping.isBlankLabel -
-        // and colored like the action/Enter key - see TextKeyData.getDefaultBackground.
-        '⌨' to intArrayOf(KeyCode.NOT_SPECIFIED, KeyCode.NOT_SPECIFIED, KeyCode.NOT_SPECIFIED, KeyCode.NOT_SPECIFIED),
+        // Bottom-left "modes" key: center=emoji picker, up=next app T9 layout, down=previous app
+        // T9 layout (grid9's own Latin Normal/Latin Computer/etc, NOT Android's system IME/
+        // language switcher - see KeyCode.T9_NEXT_LAYOUT), right=clipboard history. Left unused.
+        '⌨' to intArrayOf(KeyCode.T9_NEXT_LAYOUT, KeyCode.T9_PREV_LAYOUT, KeyCode.NOT_SPECIFIED, KeyCode.CLIPBOARD),
     )
 
     /**
@@ -80,6 +89,7 @@ object T9Mapping {
         '7' to 'q'.code,
         '8' to 'u'.code,
         '9' to 'y'.code,
+        '⌨' to KeyCode.EMOJI,
     )
 
     // Shifted state - currently just the uppercase equivalents of the letter keys, everything
@@ -97,7 +107,7 @@ object T9Mapping {
         '8' to intArrayOf('W'.code, '8'.code, 'V'.code, 'X'.code),
         '9' to intArrayOf(','.code, '9'.code, 'Z'.code, '.'.code),
         '0' to intArrayOf('+'.code, '0'.code, ' '.code, '-'.code),
-        '⌨' to intArrayOf(KeyCode.NOT_SPECIFIED, KeyCode.NOT_SPECIFIED, KeyCode.NOT_SPECIFIED, KeyCode.NOT_SPECIFIED),
+        '⌨' to intArrayOf(KeyCode.T9_NEXT_LAYOUT, KeyCode.T9_PREV_LAYOUT, KeyCode.NOT_SPECIFIED, KeyCode.CLIPBOARD),
     )
 
     private val CENTER_OVERRIDES_SHIFTED = mapOf(
@@ -110,6 +120,7 @@ object T9Mapping {
         '7' to 'Q'.code,
         '8' to 'U'.code,
         '9' to 'Y'.code,
+        '⌨' to KeyCode.EMOJI,
     )
 
     fun getDirectionalCodes(label: Char, shifted: Boolean = false): IntArray? {
@@ -127,7 +138,7 @@ object T9Mapping {
      *  almost everything, but a standalone display glyph instead of a bare combining mark
      *  (which would render broken/invisible on its own - it needs a base character to combine
      *  with, which doesn't exist in a label/preview). */
-    fun toDisplayChar(code: Int): Char = COMBINING_DISPLAY_GLYPH[code] ?: code.toChar()
+    fun toDisplayChar(code: Int): Char = COMBINING_DISPLAY_GLYPH[code] ?: ACTION_DISPLAY_GLYPH[code] ?: code.toChar()
 
     /** What a plain tap on this T9 key should emit. Defaults to the digit itself. */
     fun getCenterCode(label: Char, shifted: Boolean = false): Int =
@@ -153,12 +164,43 @@ object T9Mapping {
      *  see KeyboardView.drawT9KeyLabel) should be drawn on the key face. */
     fun isLabelEnabled(label: Char): Boolean = label !in LABEL_DISABLED
 
+    // Keys whose idle face shows a single dedicated icon instead of the normal T9 label
+    // (letters line + digit hint) entirely - e.g. the bottom-left "modes" key, whose 4 swipe
+    // directions are actions (emoji/clipboard/layout-cycle) rather than characters, so a plain
+    // "+" reads better than any auto-generated glyph line. See KeyboardView.onDrawKeyTopVisuals.
+    private val FACE_ICON = mapOf(
+        '⌨' to helium314.keyboard.latin.R.drawable.sym_keyboard_t9_modes_key,
+    )
+
+    fun getFaceIconResId(label: Char): Int? = FACE_ICON[label]
+
+    // Icon names (resolved via KeyboardIconsSet, same theme-aware lookup every other icon in the
+    // app uses) for action codes shown in the cross-preview bubble instead of a display glyph -
+    // see KeyPreviewView.resolveIconOrChar.
+    private val ACTION_ICON_NAME = mapOf(
+        KeyCode.EMOJI to "emoji",
+        KeyCode.CLIPBOARD to "clipboard",
+    )
+
+    // Same idea, but a direct drawable resource instead of a KeyboardIconsSet name - for icons
+    // that are dedicated to this one spot rather than shared/themed like the rest of the app's
+    // icons (the existing DPAD up/down icons read as thin outline chevrons, not the bold
+    // arrowhead wanted here).
+    private val ACTION_ICON_RES = mapOf(
+        KeyCode.T9_NEXT_LAYOUT to helium314.keyboard.latin.R.drawable.sym_keyboard_t9_arrow_up,
+        KeyCode.T9_PREV_LAYOUT to helium314.keyboard.latin.R.drawable.sym_keyboard_t9_arrow_down,
+    )
+
+    fun getActionIconResId(code: Int): Int? = ACTION_ICON_RES[code]
+
+    fun getActionIconName(code: Int): String? = ACTION_ICON_NAME[code]
+
     // Keys that are structurally T9 keys (present in MAPPING, so isT9Key() is true) but should
     // render with no visible label at all - e.g. a currently-unassigned key kept as a T9 key for
-    // future content. See KeyboardView.onDrawKeyTopVisuals and TextKeyData.getDefaultBackground
-    // (the latter also gives these action-key coloring, since the bottom-left blank key is meant
-    // to visually match the Enter key for now).
-    private val BLANK_LABELS = setOf('⌨')
+    // future content. Empty for now - the bottom-left key used to be in here, but it's assigned
+    // real content now (emoji/clipboard/layout-cycling) and draws its own idle icon instead
+    // (see KeyboardView.drawT9KeyLabel).
+    private val BLANK_LABELS = setOf<Char>()
 
     fun isBlankLabel(label: Char): Boolean = label in BLANK_LABELS
 }

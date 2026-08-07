@@ -123,9 +123,16 @@ HeliBoard's stock model is language-first: `LanguageScreen.kt` lists every known
 tapping one opens `SubtypeScreen.kt` to pick that language's one main layout. We want the
 opposite for grid9: pick a T9 *layout* (a key-to-character grouping scheme, see T9Mapping.kt),
 toggle it on/off, and choose which language(s) use it - multiple languages can share one layout
-at once, default = device's language. Only one layout exists so far ("Latin International" /
-internal name `"t9"`), since T9Mapping's groupings are Latin-alphabet-specific; more scripts would
-each need their own T9Mapping variant before getting their own entry here.
+at once, default = device's language. Two layouts exist so far, both Latin (T9Mapping's groupings
+are Latin-alphabet-specific; a non-Latin script would need its own T9Mapping variant first):
+"Latin Normal" (internal name `t9`, the original) and "Latin Computer" (`t9computer` - same digit
+grid, different functional keys: esc/tab/alt/ctrl instead of undo/redo, via
+`functional_keys_t9computer.json`). Every T9Layout needs its own MAIN layout name even when the
+digit grid content is identical (`main/t9computer.json` is a byte-for-byte duplicate of
+`main/t9.json`) - it's the only thing that keeps two layouts' enabled locales from colliding in
+`T9LayoutUtils.getEnabledLocales`, and `KeyboardParser.kt`'s `mainLayout.startsWith("t9")` check
+is what routes a layout through the T9-specific functional-layout-loading path at all, so any new
+T9Layout's internal name must keep that prefix.
 
 This is a thin layer on top of the existing subtype system, not a replacement for it - enabling a
 language under a layout just creates/enables a normal additional subtype whose main layout name is

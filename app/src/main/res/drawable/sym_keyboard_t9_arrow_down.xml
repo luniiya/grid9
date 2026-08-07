@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Bold filled arrowhead for the bottom-left "modes" T9 key's down (previous app layout)
+     cross-preview position. Same 24x24-viewport convention as every other working keyboard icon
+     in this app. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <path
+        android:fillColor="#FFF"
+        android:pathData="M7,10L12,15L17,10Z"/>
+</vector>

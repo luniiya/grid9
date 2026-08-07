@@ -184,6 +184,11 @@ object KeyCode {
     const val BACKGROUND_GATHERING =         -10052 // will be useless after removal of gesture data gathering (keep for compatibility)
     const val BACKGROUND_GATHERING_TEMP_OFF =-10053 // will be useless after removal of gesture data gathering (keep for compatibility)
     const val DPAD =                      -10054
+    // Cycle to the next/previous *app* T9 layout (grid9's own Latin Normal / Latin Computer /
+    // etc, see T9Layouts.kt) among currently-enabled ones - NOT Android's system IME/language
+    // switcher, which is a separate, unrelated mechanism. See KeyboardActionListenerImpl.kt.
+    const val T9_NEXT_LAYOUT =            -10055
+    const val T9_PREV_LAYOUT =            -10056
 
     // Valid in popups and for toolbar key long press only
     const val KEY_REPEAT =                -11000

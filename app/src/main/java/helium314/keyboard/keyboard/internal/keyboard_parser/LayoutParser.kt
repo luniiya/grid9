@@ -49,7 +49,11 @@ object LayoutParser {
     }
 
     fun parseT9FunctionalLayout(params: KeyboardParams, context: Context): MutableList<MutableList<KeyData>> {
-        val content = LayoutUtils.getContent(LayoutType.FUNCTIONAL, "functional_keys_t9", context)
+        // Respects the subtype's own FUNCTIONAL layout choice (set by T9LayoutUtils when a
+        // T9Layout specifies its own functional key set, e.g. "Latin Computer") instead of
+        // always hardcoding the original single T9 functional layout.
+        val layoutName = params.mId.subtype.layouts[LayoutType.FUNCTIONAL] ?: "functional_keys_t9"
+        val content = LayoutUtils.getContent(LayoutType.FUNCTIONAL, layoutName, context)
         val florisKeyData = parseJsonString(content, false)
         return florisKeyData.mapNotNullTo(mutableListOf()) { row ->
             row.mapNotNullTo(mutableListOf()) { it.compute(params) }

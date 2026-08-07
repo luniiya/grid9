@@ -26,10 +26,14 @@ import helium314.keyboard.latin.common.moveStepsToCharCount
 import helium314.keyboard.latin.define.ProductionFlags
 import helium314.keyboard.latin.inputlogic.InputLogic
 import helium314.keyboard.latin.settings.Settings
+import helium314.keyboard.latin.settings.SettingsSubtype.Companion.toSettingsSubtype
 import helium314.keyboard.latin.utils.BackgroundGatheringCache
 import helium314.keyboard.latin.utils.GestureDataGatheringSettings
 import helium314.keyboard.latin.utils.RecapitalizeMode
 import helium314.keyboard.latin.utils.SubtypeSettings
+import helium314.keyboard.latin.utils.T9LayoutUtils
+import helium314.keyboard.latin.utils.T9Layouts
+import helium314.keyboard.latin.utils.locale
 import helium314.keyboard.latin.utils.prefs
 import kotlin.math.abs
 
@@ -131,6 +135,8 @@ class KeyboardActionListenerImpl(private val latinIME: LatinIME, private val inp
                 latinIME.setGestureDataGatheringMode(latinIME.currentInputEditorInfo, false)
                 return
             }
+            KeyCode.T9_NEXT_LAYOUT -> return cycleT9Layout(1)
+            KeyCode.T9_PREV_LAYOUT -> return cycleT9Layout(-1)
         }
         if (Settings.getValues().mIsLocked && KeyCode.isIsBlockedWhenLocked(primaryCode))
             return
@@ -150,6 +156,27 @@ class KeyboardActionListenerImpl(private val latinIME: LatinIME, private val inp
         }
         latinIME.onEvent(event)
         metaAfterCodeInput(primaryCode)
+    }
+
+    /** Cycles the *app's own* T9 layout (Latin Normal / Latin Computer / etc - see T9Layouts.kt),
+     *  not Android's system IME/language switcher. Only cycles among currently-enabled layouts;
+     *  a no-op if fewer than 2 are enabled. Tries to stay on the same language, falling back to
+     *  the target layout's first enabled language if the current one isn't enabled there. */
+    private fun cycleT9Layout(direction: Int) {
+        val current = RichInputMethodManager.getInstance().currentSubtype.rawSubtype
+        val currentLayoutName = current.toSettingsSubtype().mainLayoutName() ?: return
+        val enabledLayouts = T9Layouts.ALL.filter { T9LayoutUtils.isLayoutEnabled(it.internalName) }
+        if (enabledLayouts.size < 2) return
+        val currentIndex = enabledLayouts.indexOfFirst { it.internalName == currentLayoutName }
+        if (currentIndex == -1) return
+        val targetLayout = enabledLayouts[(currentIndex + direction + enabledLayouts.size) % enabledLayouts.size]
+        val currentLocale = current.locale()
+        val targetLocales = T9LayoutUtils.getEnabledLocales(targetLayout.internalName)
+        val targetLocale = (if (currentLocale in targetLocales) currentLocale else targetLocales.firstOrNull()) ?: return
+        val targetSubtype = SubtypeSettings.getEnabledSubtypes().firstOrNull {
+            it.locale() == targetLocale && it.toSettingsSubtype().mainLayoutName() == targetLayout.internalName
+        } ?: return
+        keyboardSwitcher.switchToSubtype(targetSubtype)
     }
 
     override fun onTextInput(text: String?) = latinIME.onTextInput(text)
