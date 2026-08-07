@@ -32,7 +32,6 @@ import helium314.keyboard.keyboard.emoji.EmojiPageKeyboardView;
 import helium314.keyboard.keyboard.internal.KeyDrawParams;
 import helium314.keyboard.keyboard.internal.KeyVisualAttributes;
 import helium314.keyboard.keyboard.internal.keyboard_parser.floris.KeyCode;
-import helium314.keyboard.keyboard.internal.keyboard_parser.floris.T9Mapping;
 import helium314.keyboard.latin.R;
 import helium314.keyboard.latin.common.ColorType;
 import helium314.keyboard.latin.common.Colors;
@@ -593,17 +592,16 @@ public class KeyboardView extends View {
             @NonNull final Paint paint, @NonNull final KeyDrawParams params,
             final int keyWidth, final int keyHeight, final float centerX, final float centerY,
             @NonNull final String digitLabel, final float fontSizeMultiplier, final float hintFontSizeMultiplier) {
-        final char digit = digitLabel.charAt(0);
         final int[] dirs = key.getT9DirectionalCodes(); // [up, down, left, right]
-        final int centerCode = T9Mapping.INSTANCE.getCenterCode(digit);
-        // letters and punctuation both count; directions not yet assigned (NOT_SPECIFIED) don't
+        final int centerCode = key.getT9CenterCode();
+        // letters and punctuation both count; directions not yet assigned (NOT_SPECIFIED) don't.
+        // Case is whatever T9Mapping assigned for the current shift state - not forced here.
         final int[] intCandidates = { centerCode, dirs[0], dirs[2], dirs[3] };
         final char[] candidates = new char[intCandidates.length];
         int candidateCount = 0;
         for (int code : intCandidates) {
             if (code == KeyCode.NOT_SPECIFIED) continue;
-            final char c = (char) code;
-            candidates[candidateCount++] = Character.isLetter(c) ? Character.toUpperCase(c) : c;
+            candidates[candidateCount++] = (char) code;
         }
         java.util.Arrays.sort(candidates, 0, candidateCount);
         final StringBuilder lettersBuilder = new StringBuilder();

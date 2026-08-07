@@ -268,6 +268,7 @@ public class Key implements Comparable<Key> {
         mKeyVisualAttributes = key.mKeyVisualAttributes;
         mOptionalAttributes = key.mOptionalAttributes;
         mT9DirectionalCodes = key.mT9DirectionalCodes;
+        mT9CenterCode = key.mT9CenterCode;
         mHashCode = key.mHashCode;
         // Key state.
         mPressed = key.mPressed;
@@ -299,6 +300,7 @@ public class Key implements Comparable<Key> {
         mOptionalAttributes = outputText == null ? null
                 : Key.OptionalAttributes.newInstance(outputText, KeyCode.NOT_SPECIFIED, null, 0, 0);
         mT9DirectionalCodes = key.mT9DirectionalCodes;
+        mT9CenterCode = key.mT9CenterCode;
         mHashCode = key.mHashCode;
         // Key state.
         mPressed = key.mPressed;
@@ -322,6 +324,7 @@ public class Key implements Comparable<Key> {
         mOptionalAttributes = keyParams.mOptionalAttributes;
         mEnabled = keyParams.mEnabled;
         mT9DirectionalCodes = keyParams.mT9DirectionalCodes;
+        mT9CenterCode = keyParams.mT9CenterCode;
 
         // stuff to create
 
@@ -369,6 +372,7 @@ public class Key implements Comparable<Key> {
         mKeyVisualAttributes = key.mKeyVisualAttributes;
         mOptionalAttributes = key.mOptionalAttributes;
         mT9DirectionalCodes = key.mT9DirectionalCodes;
+        mT9CenterCode = key.mT9CenterCode;
         mHashCode = key.mHashCode;
         // Key state.
         mPressed = key.mPressed;
@@ -410,6 +414,12 @@ public class Key implements Comparable<Key> {
                 key.getOutputText(),
                 key.mActionFlags,
                 key.mLabelFlags,
+                // T9 keys with the same label/code (e.g. "1") can have entirely different
+                // content depending on shift state (see T9Mapping's shifted vs unshifted
+                // tables) - without this, UniqueKeysCache treats the shifted and unshifted
+                // versions as identical and silently swaps back the wrong one.
+                key.mT9CenterCode,
+                Arrays.hashCode(key.mT9DirectionalCodes),
                 // Key can be distinguishable without the following members.
                 // key.mOptionalAttributes.mAltCode,
                 // key.mOptionalAttributes.mDisabledIconId,
@@ -437,7 +447,9 @@ public class Key implements Comparable<Key> {
                 && Arrays.equals(o.mPopupKeys, mPopupKeys)
                 && TextUtils.equals(o.getOutputText(), getOutputText())
                 && o.mActionFlags == mActionFlags
-                && o.mLabelFlags == mLabelFlags;
+                && o.mLabelFlags == mLabelFlags
+                && o.mT9CenterCode == mT9CenterCode
+                && Arrays.equals(o.mT9DirectionalCodes, mT9DirectionalCodes);
     }
 
     @Override
@@ -998,6 +1010,12 @@ public class Key implements Comparable<Key> {
         return mT9DirectionalCodes;
     }
 
+    /** What a plain tap on this T9 key sends (already shift-state aware - baked in at
+     *  construction, see the KeyParams constructor). KeyCode.NOT_SPECIFIED if not a T9 key. */
+    public int getT9CenterCode() {
+        return mT9CenterCode;
+    }
+
     @Nullable private static String getDisabledIconName(@NonNull final String iconName) {
         if (iconName.equals(ToolbarUtilsKt.getToolbarKeyStrings().get(ToolbarKey.VOICE)))
             return KeyboardIconsSet.NAME_SHORTCUT_KEY_DISABLED;
@@ -1049,6 +1067,7 @@ public class Key implements Comparable<Key> {
         @Nullable final OptionalAttributes mOptionalAttributes;
         public final boolean mEnabled;
         @Nullable public final int[] mT9DirectionalCodes; // [up, down, left, right] codes
+        public final int mT9CenterCode; // what a plain tap sends; NOT_SPECIFIED if not a T9 key
 
         public static KeyParams newSpacer(final KeyboardParams params, final float width) {
             final KeyParams spacer = new KeyParams(params);
@@ -1340,6 +1359,7 @@ public class Key implements Comparable<Key> {
             mKeyVisualAttributes = null;
             mHintIconName = null;
             mT9DirectionalCodes = null;
+            mT9CenterCode = KeyCode.NOT_SPECIFIED;
         }
 
         /** constructor for a spacer whose size MUST be determined using setDimensionsFromRelativeSize */
@@ -1361,6 +1381,7 @@ public class Key implements Comparable<Key> {
             mEnabled = true;
             mHintIconName = null;
             mT9DirectionalCodes = null;
+            mT9CenterCode = KeyCode.NOT_SPECIFIED;
         }
 
         public KeyParams(final KeyParams keyParams) {
@@ -1387,6 +1408,7 @@ public class Key implements Comparable<Key> {
             mKeyVisualAttributes = keyParams.mKeyVisualAttributes;
             mOptionalAttributes = keyParams.mOptionalAttributes;
             mT9DirectionalCodes = keyParams.mT9DirectionalCodes;
+            mT9CenterCode = keyParams.mT9CenterCode;
         }
     }
 }

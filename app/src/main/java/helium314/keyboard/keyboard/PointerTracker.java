@@ -29,7 +29,6 @@ import helium314.keyboard.keyboard.internal.PointerTrackerQueue;
 import helium314.keyboard.keyboard.internal.TimerProxy;
 import helium314.keyboard.keyboard.internal.TypingTimeRecorder;
 import helium314.keyboard.keyboard.internal.keyboard_parser.floris.KeyCode;
-import helium314.keyboard.keyboard.internal.keyboard_parser.floris.T9Mapping;
 import helium314.keyboard.latin.R;
 import helium314.keyboard.latin.common.Constants;
 import helium314.keyboard.latin.common.CoordinateUtils;
@@ -1375,11 +1374,10 @@ public final class PointerTracker implements PointerTrackerQueue.Element,
 
         // Prototyped T9 keys (digits with assigned content) tap to something other than their
         // own digit (e.g. a letter), with the digit itself reachable via swipe instead - see
-        // T9Mapping.getCenterCode. Other T9-capable keys (e.g. the modes key, which only has
-        // swipe actions assigned) fall through to their own normal code on tap.
-        final int code = key.isT9Prototyped()
-                ? T9Mapping.INSTANCE.getCenterCode(key.getLabel().charAt(0))
-                : key.getCode();
+        // Key.getT9CenterCode() (already shift-state aware, baked in when the key was built).
+        // Other T9-capable keys (e.g. the modes key, which only has swipe actions assigned)
+        // fall through to their own normal code on tap.
+        final int code = key.isT9Prototyped() ? key.getT9CenterCode() : key.getCode();
         callListenerOnCodeInput(key, code, x, y, eventTime, false);
         callListenerOnRelease(key, code, false);
     }

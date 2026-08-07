@@ -21,7 +21,6 @@ import android.widget.TextView;
 import helium314.keyboard.keyboard.Key;
 import helium314.keyboard.keyboard.KeyboardTypeface;
 import helium314.keyboard.keyboard.internal.keyboard_parser.floris.KeyCode;
-import helium314.keyboard.keyboard.internal.keyboard_parser.floris.T9Mapping;
 import helium314.keyboard.latin.R;
 import helium314.keyboard.latin.common.StringUtilsKt;
 import helium314.keyboard.latin.settings.Settings;
@@ -88,11 +87,11 @@ public class KeyPreviewView extends TextView {
         setText(null); // nothing for the normal TextView draw path to show
 
         final String label = key.getLabel();
-        final char digit = label.charAt(0);
         final int[] dirs = key.getT9DirectionalCodes(); // [up, down, left, right]
-        final int centerCode = T9Mapping.INSTANCE.getCenterCode(digit);
+        final int centerCode = key.getT9CenterCode();
         // centerCode is always meaningful here (setT9CrossPreview only runs for prototyped keys,
-        // which by definition have a center override) - letters get uppercased, punctuation as-is.
+        // which by definition have a center override). Case is whatever T9Mapping assigned for
+        // the current shift state - not forced here.
         mT9Center = toDisplayChar(centerCode);
         mT9Up = toDisplayChar(dirs[0]);
         mT9Left = toDisplayChar(dirs[2]);
@@ -105,12 +104,10 @@ public class KeyPreviewView extends TextView {
         mT9Paint.setTextSize(key.selectTextSize(drawParams) * fontMultiplier * 0.55f);
     }
 
-    /** Letters get uppercased, punctuation is shown as-is, a not-yet-assigned direction
-     *  (NOT_SPECIFIED) shows as blank rather than a garbage glyph. */
+    /** A not-yet-assigned direction (NOT_SPECIFIED) shows as blank rather than a garbage glyph;
+     *  everything else is shown exactly as T9Mapping assigned it (case included). */
     private static char toDisplayChar(final int code) {
-        if (code == KeyCode.NOT_SPECIFIED) return ' ';
-        final char c = (char) code;
-        return Character.isLetter(c) ? Character.toUpperCase(c) : c;
+        return code == KeyCode.NOT_SPECIFIED ? ' ' : (char) code;
     }
 
     @Override
