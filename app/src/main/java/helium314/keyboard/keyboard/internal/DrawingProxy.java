@@ -65,4 +65,11 @@ public interface DrawingProxy {
      * Dismiss a gesture floating preview text without delay.
      */
     void dismissGestureFloatingPreviewTextWithoutDelay();
+
+    /**
+     * Redraw every key - used when a keyboard-wide visual state changes outside the normal
+     * per-key press/release flow, e.g. entering/leaving quick-navigate (space-drag) mode, where
+     * every other key's label needs to blank out or come back. See KeyboardView.onDrawKeyTopVisuals.
+     */
+    void invalidateAllKeys();
 }

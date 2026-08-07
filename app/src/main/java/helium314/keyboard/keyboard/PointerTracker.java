@@ -954,6 +954,12 @@ public final class PointerTracker implements PointerTrackerQueue.Element,
         }
     }
 
+    private void setQuickNavigateMode(final boolean enabled) {
+        if (KeyboardView.sInQuickNavigateMode == enabled) return;
+        KeyboardView.sInQuickNavigateMode = enabled;
+        sDrawingProxy.invalidateAllKeys();
+    }
+
     private boolean oneShotSwipe(KeyboardActionListener.SwipeAction swipeSetting) {
         return switch (swipeSetting) {
             case NONE, TOGGLE_NUMPAD, TOGGLE_DPAD, HIDE_KEYBOARD -> true;
@@ -1013,6 +1019,7 @@ public final class PointerTracker implements PointerTrackerQueue.Element,
                 if (!mInVerticalSwipe) {
                     sTimerProxy.cancelKeyTimersOf(this);
                     mInVerticalSwipe = true;
+                    setQuickNavigateMode(true);
                     if (stepsY > 0) {
                         // Swipe down on the spacebar inputs '0', once, like a simple key's
                         // single swipe direction - the spacebar isn't a T9 key (no cross
@@ -1037,6 +1044,7 @@ public final class PointerTracker implements PointerTrackerQueue.Element,
                 if (!mInHorizontalSwipe) {
                     sTimerProxy.cancelKeyTimersOf(this);
                     mInHorizontalSwipe = true;
+                    setQuickNavigateMode(true);
                 } else if (oneShotSwipe(sv.mSpaceSwipeHorizontal)) return;
                 if (sListener.onHorizontalSpaceSwipe(stepsX)) {
                     mStartX += stepsX * sPointerStep;
@@ -1234,6 +1242,7 @@ public final class PointerTracker implements PointerTrackerQueue.Element,
                     callListenerOnRelease(currentKey, currentKey.getCode(), false);
                     return;
                 }
+                setQuickNavigateMode(false);
                 sListener.onEndSpaceSwipe();
                 return;
             }

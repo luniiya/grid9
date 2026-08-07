@@ -95,6 +95,10 @@ public class KeyboardView extends View {
     private boolean mShowsHints;
     /** Scale for downscaling icons and fixed size backgrounds if keyboard height is set below 80% */
     private float mIconScaleFactor;
+    /** True while the space key's quick-navigate (drag to move cursor) gesture is active - every
+     *  other key blanks out its label/icon (background still drawn normally) so it's not a
+     *  distraction while navigating. Set/cleared by PointerTracker via DrawingProxy.invalidateAllKeys. */
+    public static boolean sInQuickNavigateMode = false;
     /** The canvas for the above mutable keyboard bitmap */
     @NonNull
     private final Canvas mOffscreenCanvas = new Canvas();
@@ -415,6 +419,12 @@ public class KeyboardView extends View {
         final int keyHeight = key.getHeight();
         final float centerX = keyWidth * 0.5f;
         final float centerY = keyHeight * 0.5f;
+
+        if (sInQuickNavigateMode && key.getCode() != Constants.CODE_SPACE) {
+            // Quick-navigate (space-drag) is active - every other key shows just its plain
+            // background, no label/icon/hint, so it doesn't compete for attention while dragging.
+            return;
+        }
 
         // Draw key label.
         final Keyboard keyboard = getKeyboard();

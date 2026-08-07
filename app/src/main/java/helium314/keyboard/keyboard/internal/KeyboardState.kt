@@ -65,6 +65,17 @@ class KeyboardState(private val switchActions: SwitchActions) {
     // the finger lifts. Used for gestures that should require shift to be actively held, e.g.
     // shift+space-drag = extend selection (see KeyboardActionListenerImpl.onMoveCursorHorizontally).
     val isShiftKeyHeld get() = shiftKeyState != ModifierKeyState.RELEASED
+
+    /** Un-does the chording transition caused by another finger going down while shift is held
+     *  (see onPressKey), for cases where that finger's gesture turned out to be something that
+     *  shouldn't count as "shift + a letter" at all - e.g. shift-held-for-drag-selection. Drops
+     *  shiftKeyState back to PRESSING (still visually held, since the finger is still down) so
+     *  onReleaseShift takes its normal single-key-release path instead of the CHORDING path
+     *  (which un-shifts / recalculates auto-caps as if a capital letter had just been typed). */
+    fun cancelShiftChord() {
+        if (shiftKeyState == ModifierKeyState.CHORDING) shiftKeyState = ModifierKeyState.PRESSING
+    }
+
     private var symbolKeyState = ModifierKeyState.RELEASED
     private var shiftMode = ShiftMode.UNSHIFT
     private var prevShiftMode: ShiftMode? = null
