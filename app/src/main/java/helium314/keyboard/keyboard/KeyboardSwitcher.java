@@ -205,7 +205,6 @@ public final class KeyboardSwitcher implements KeyboardState.SwitchActions {
     private void setKeyboard(final KeyboardElement keyboardElement, @NonNull final KeyboardSwitchState toggleState) {
         // with a hardware keyboard we might get here without ever calling onCreateInputView, so don't crash
         if (mKeyboardView == null) return;
-        Log.d("T9CursorDebug", "setKeyboard: element=" + keyboardElement + " toggleState=" + toggleState);
 
         // Make {@link MainKeyboardView} visible and hide {@link EmojiPalettesView}.
         final SettingsValues currentSettingsValues = Settings.getValues();

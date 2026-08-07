@@ -141,7 +141,9 @@ class KeyboardState(private val switchActions: SwitchActions) {
     private fun setShifted(shiftMode: ShiftMode) {
         if (mode != Mode.ALPHABET) return
         if (this.shiftMode != shiftMode) {
-            Log.d(TAG, "setShifted: ${this.shiftMode} -> $shiftMode (triggers keyboard rebuild)")
+            if (DebugFlags.DEBUG_ENABLED) {
+                Log.d(TAG, "setShifted: shiftMode=$shiftMode $this")
+            }
             this.shiftMode = shiftMode
             switchActions.setAlphabetKeyboard(shiftMode)
         }
@@ -310,7 +312,6 @@ class KeyboardState(private val switchActions: SwitchActions) {
 
     private fun updateAlphabetShiftState(autoCapsFlags: Int, recapitalizeMode: RecapitalizeMode?) {
         if (mode != Mode.ALPHABET) return
-        Log.d(TAG, "updateAlphabetShiftState: shiftMode=$shiftMode shiftKeyState=$shiftKeyState recapitalizeMode=$recapitalizeMode autoCapsFlags=$autoCapsFlags")
         if (recapitalizeMode != null) {
             setShifted(
                 when (recapitalizeMode) {

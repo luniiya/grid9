@@ -408,6 +408,10 @@ sealed interface KeyData : AbstractKeyData {
     }
 
     private fun getDefaultBackground(params: KeyboardParams): Int {
+        // blank-for-now T9 keys (see T9Mapping.isBlankLabel) are colored like the action/Enter
+        // key - purely visual, doesn't grant any action-key behavior (that comes from the code/
+        // label being KeyLabel.ACTION elsewhere, untouched here).
+        if (label.length == 1 && T9Mapping.isBlankLabel(label[0])) return Key.BACKGROUND_TYPE_ACTION
         // functional keys
         when (label) { // or use code?
             KeyLabel.SYMBOL_ALPHA, KeyLabel.SYMBOL, KeyLabel.ALPHA, KeyLabel.COMMA, KeyLabel.PERIOD, KeyLabel.DELETE,

@@ -57,10 +57,12 @@ object T9Mapping {
         '8' to intArrayOf('w'.code, '8'.code, 'v'.code, 'x'.code),
         '9' to intArrayOf(','.code, '9'.code, 'z'.code, '.'.code),
         '0' to intArrayOf('+'.code, '0'.code, ' '.code, '-'.code),
-        // Bottom-left "modes" key (not a digit, no CENTER_OVERRIDE - stays a plain simple key
-        // visually, just gains swipe actions). up=emoji picker, right=switch keyboard/IME.
-        // left/down intentionally unset (NOT_SPECIFIED) for now.
-        '⌨' to intArrayOf(KeyCode.EMOJI, KeyCode.NOT_SPECIFIED, KeyCode.NOT_SPECIFIED, KeyCode.SYSTEM_INPUT_METHOD_PICKER),
+        // Bottom-left key: intentionally blank for now (content TBD) - still a structural T9 key
+        // (isT9Key() stays true via this entry existing) but with nothing assigned to any
+        // direction, and no CENTER_OVERRIDE, so it's inert and isT9Prototyped() stays false (no
+        // cross-preview bubble). Rendered with no visible label - see T9Mapping.isBlankLabel -
+        // and colored like the action/Enter key - see TextKeyData.getDefaultBackground.
+        '⌨' to intArrayOf(KeyCode.NOT_SPECIFIED, KeyCode.NOT_SPECIFIED, KeyCode.NOT_SPECIFIED, KeyCode.NOT_SPECIFIED),
     )
 
     /**
@@ -95,7 +97,7 @@ object T9Mapping {
         '8' to intArrayOf('W'.code, '8'.code, 'V'.code, 'X'.code),
         '9' to intArrayOf(','.code, '9'.code, 'Z'.code, '.'.code),
         '0' to intArrayOf('+'.code, '0'.code, ' '.code, '-'.code),
-        '⌨' to intArrayOf(KeyCode.EMOJI, KeyCode.NOT_SPECIFIED, KeyCode.NOT_SPECIFIED, KeyCode.SYSTEM_INPUT_METHOD_PICKER),
+        '⌨' to intArrayOf(KeyCode.NOT_SPECIFIED, KeyCode.NOT_SPECIFIED, KeyCode.NOT_SPECIFIED, KeyCode.NOT_SPECIFIED),
     )
 
     private val CENTER_OVERRIDES_SHIFTED = mapOf(
@@ -150,4 +152,13 @@ object T9Mapping {
     /** Whether [label]'s auto-generated positional letters line (center, left, top, right -
      *  see KeyboardView.drawT9KeyLabel) should be drawn on the key face. */
     fun isLabelEnabled(label: Char): Boolean = label !in LABEL_DISABLED
+
+    // Keys that are structurally T9 keys (present in MAPPING, so isT9Key() is true) but should
+    // render with no visible label at all - e.g. a currently-unassigned key kept as a T9 key for
+    // future content. See KeyboardView.onDrawKeyTopVisuals and TextKeyData.getDefaultBackground
+    // (the latter also gives these action-key coloring, since the bottom-left blank key is meant
+    // to visually match the Enter key for now).
+    private val BLANK_LABELS = setOf('⌨')
+
+    fun isBlankLabel(label: Char): Boolean = label in BLANK_LABELS
 }

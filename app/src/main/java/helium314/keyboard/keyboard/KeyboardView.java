@@ -423,9 +423,11 @@ public class KeyboardView extends View {
         float labelX = centerX;
         float labelBaseline = centerY;
         final String label = key.getLabel();
+        final boolean isBlankT9Label = label != null && label.length() == 1
+                && T9Mapping.INSTANCE.isBlankLabel(label.charAt(0));
         if (label != null && key.isT9Prototyped()) {
             drawT9KeyLabel(key, canvas, paint, params, keyWidth, keyHeight, centerX, centerY, label, mFontSizeMultiplier, mHintFontSizeMultiplier);
-        } else if (label != null) {
+        } else if (label != null && !isBlankT9Label) {
             paint.setTypeface(KeyboardTypeface.resolve(label, key.selectTypeface(params)));
             paint.setTextSize(key.selectTextSize(params) * mFontSizeMultiplier);
             final float labelCharHeight = TypefaceUtils.getReferenceCharHeight(paint);
