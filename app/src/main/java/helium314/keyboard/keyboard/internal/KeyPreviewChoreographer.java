@@ -130,6 +130,14 @@ public final class KeyPreviewChoreographer {
             // subtle outline, not a bold high-contrast ring - thinner and low-opacity
             circle.setStroke((int) (previewWidth * 0.012f), ColorUtils.setAlphaComponent(drawParams.mPreviewTextColor, 60));
             keyPreviewView.setBackground(circle);
+        } else {
+            // KeyPreviewViews are pooled and reused across different keys (see
+            // getKeyPreviewView) - without this, a view previously used for a T9 key would keep
+            // its circular background when later reused for a normal key (e.g. undo/redo),
+            // showing that key's icon squeezed into a leftover circle instead of the normal
+            // stretchy preview shape.
+            keyPreviewView.setBackgroundResource(mParams.mPreviewBackgroundResId);
+            colors.setBackground(keyPreviewView, ColorType.KEY_PREVIEW_BACKGROUND);
         }
 
         // The key preview is placed vertically above the top edge of the parent key with an

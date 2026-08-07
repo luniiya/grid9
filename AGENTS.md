@@ -89,6 +89,35 @@ HeliBoard builds each keyboard row by merging two independently-defined layouts 
 - Set as active IME after install: `adb shell ime enable grid9.keyboard.debug/helium314.keyboard.latin.LatinIME && adb shell ime set grid9.keyboard.debug/helium314.keyboard.latin.LatinIME`
 - To reset to fresh defaults (e.g. after changing a `Defaults.kt` value): `adb shell pm clear grid9.keyboard.debug`
 
+## Key gap (equal horizontal/vertical spacing)
+Took several rounds to nail down - three separate, stacked bugs, in order of how they were found
+(all fixed now, keep them fixed):
+1. **Theme padding**: the main keyboard (not the popup-keys panel, which was already zeroed)
+   never had `keyboardLeftPadding`/`keyboardRightPadding` overridden, so it silently inherited a
+   legacy 8%+8% side margin from the base `Keyboard` style (themes-common.xml) that top/bottom
+   padding (~7% combined) didn't have an equivalent of. Zeroed in `Keyboard.Rounded_Base` /
+   `Keyboard.LXX_Base` (themes-rounded-base.xml / themes-lxx-base.xml).
+2. **Asymmetric vertical inset in `Key.java`**: horizontal key placement was correctly inset by
+   half the gap on *both* sides (`mX = xPos + horizontalGapFloat/2`), but vertical placement had
+   no equivalent (`mY = yPos`, no inset) - the entire vertical gap got squeezed below each key
+   instead of split top/bottom, so the *real* on-screen vertical gap didn't match the declared
+   `mVerticalGap` value at all. Fixed by adding the matching `+ verticalGapFloat/2` to `mY`.
+3. **The actual root cause**: `KeyboardParser.kt` had a leftover hack (from earlier in the
+   session, before the theme/gap system was understood) unconditionally hardcoding
+   `params.mRelativeHorizontalGap = 0.03f` and `params.mRelativeVerticalGap = 0.03f` for any
+   layout named `t9*` - blindly applying the same 3% to two very different base dimensions
+   (width vs height), which is exactly what produced the visible mismatch, and silently
+   overrode every other fix attempt. Removed entirely.
+
+The actual fix, now in place: `KeyboardParams.readAttributes()` derives both relative gaps from a
+single fixed dp target - `R.dimen.config_key_gap` in `config.xml` (currently 5dp) - divided by the
+*real* width/height at parse time (`mRelativeHorizontalGap = targetGapPx/width`,
+`mRelativeVerticalGap = targetGapPx/height`). Since both trace back to the same absolute px value,
+they end up visually equal regardless of aspect ratio, orientation, or keyboard height scale - no
+hand-tuned percentage needed. To change the gap size everywhere at once, just edit
+`config_key_gap`; it also respects the existing `mKeyGapScale` user setting automatically since
+that's multiplied in at the same point.
+
 ## Layout-first language management
 HeliBoard's stock model is language-first: `LanguageScreen.kt` lists every known locale, and
 tapping one opens `SubtypeScreen.kt` to pick that language's one main layout. We want the
@@ -133,6 +162,7 @@ working unmodified.
 | T9 letter mapping | `app/src/main/java/helium314/keyboard/keyboard/internal/keyboard_parser/floris/T9Mapping.kt` |
 | Touch/swipe handling | `app/src/main/java/helium314/keyboard/keyboard/PointerTracker.java` |
 | Keyboard parser (row-building, merge logic) | `app/src/main/java/helium314/keyboard/keyboard/internal/keyboard_parser/KeyboardParser.kt` |
+| Key gap derivation (`config_key_gap`) | `app/src/main/java/helium314/keyboard/keyboard/internal/KeyboardParams.java` |
 | Layout file loader | `app/src/main/java/helium314/keyboard/keyboard/internal/keyboard_parser/LayoutParser.kt` |
 | Main T9 layout (digit grid) | `app/src/main/assets/layouts/main/t9.json` |
 | T9 functional layout (grid frame + spacebar) | `app/src/main/assets/layouts/functional/functional_keys_t9.json` |
