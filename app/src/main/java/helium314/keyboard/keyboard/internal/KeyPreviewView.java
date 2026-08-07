@@ -20,6 +20,7 @@ import android.widget.TextView;
 
 import helium314.keyboard.keyboard.Key;
 import helium314.keyboard.keyboard.KeyboardTypeface;
+import helium314.keyboard.keyboard.internal.keyboard_parser.floris.KeyCode;
 import helium314.keyboard.keyboard.internal.keyboard_parser.floris.T9Mapping;
 import helium314.keyboard.latin.R;
 import helium314.keyboard.latin.common.StringUtilsKt;
@@ -90,16 +91,26 @@ public class KeyPreviewView extends TextView {
         final char digit = label.charAt(0);
         final int[] dirs = key.getT9DirectionalCodes(); // [up, down, left, right]
         final int centerCode = T9Mapping.INSTANCE.getCenterCode(digit);
-        mT9Up = Character.toUpperCase((char) dirs[0]);
-        mT9Left = Character.toUpperCase((char) dirs[2]);
-        mT9Right = Character.toUpperCase((char) dirs[3]);
-        mT9Center = Character.isLetter(centerCode) ? Character.toUpperCase((char) centerCode) : digit;
+        // centerCode is always meaningful here (setT9CrossPreview only runs for prototyped keys,
+        // which by definition have a center override) - letters get uppercased, punctuation as-is.
+        mT9Center = toDisplayChar(centerCode);
+        mT9Up = toDisplayChar(dirs[0]);
+        mT9Left = toDisplayChar(dirs[2]);
+        mT9Right = toDisplayChar(dirs[3]);
         mT9Digit = label;
 
         final float fontMultiplier = Settings.getValues().mFontSizeMultiplier;
         mT9Paint.setTypeface(key.selectPreviewTypeface(drawParams));
         mT9Paint.setColor(drawParams.mPreviewTextColor);
         mT9Paint.setTextSize(key.selectTextSize(drawParams) * fontMultiplier * 0.55f);
+    }
+
+    /** Letters get uppercased, punctuation is shown as-is, a not-yet-assigned direction
+     *  (NOT_SPECIFIED) shows as blank rather than a garbage glyph. */
+    private static char toDisplayChar(final int code) {
+        if (code == KeyCode.NOT_SPECIFIED) return ' ';
+        final char c = (char) code;
+        return Character.isLetter(c) ? Character.toUpperCase(c) : c;
     }
 
     @Override
@@ -118,9 +129,15 @@ public class KeyPreviewView extends TextView {
         final float halfHeight = -(mT9Paint.ascent() + mT9Paint.descent()) / 2f;
         canvas.drawText(String.valueOf(mT9Up), cx, cy - upOffset + halfHeight, mT9Paint);
         canvas.drawText(String.valueOf(mT9Left), cx - sideOffset, cy + halfHeight, mT9Paint);
-        canvas.drawText(String.valueOf(mT9Center), cx, cy + halfHeight, mT9Paint);
         canvas.drawText(String.valueOf(mT9Right), cx + sideOffset, cy + halfHeight, mT9Paint);
         canvas.drawText(mT9Digit, cx, cy + digitOffset + halfHeight, mT9Paint);
+
+        // center is the tap action - make it stand out from the 4 swipe positions
+        final float baseSize = mT9Paint.getTextSize();
+        mT9Paint.setTextSize(baseSize * 1.35f);
+        final float centerHalfHeight = -(mT9Paint.ascent() + mT9Paint.descent()) / 2f;
+        canvas.drawText(String.valueOf(mT9Center), cx, cy + centerHalfHeight, mT9Paint);
+        mT9Paint.setTextSize(baseSize);
     }
 
     private void setTextAndScaleX(final String text) {

@@ -11,6 +11,8 @@ import android.graphics.drawable.GradientDrawable;
 import android.view.View;
 import android.view.ViewGroup;
 
+import androidx.core.graphics.ColorUtils;
+
 import helium314.keyboard.keyboard.Key;
 import helium314.keyboard.latin.common.ColorType;
 import helium314.keyboard.latin.common.Colors;
@@ -125,7 +127,8 @@ public final class KeyPreviewChoreographer {
             final GradientDrawable circle = new GradientDrawable();
             circle.setShape(GradientDrawable.OVAL);
             circle.setColor(colors.get(ColorType.KEY_PREVIEW_BACKGROUND));
-            circle.setStroke((int) (previewWidth * 0.035f), drawParams.mPreviewTextColor);
+            // subtle outline, not a bold high-contrast ring - thinner and low-opacity
+            circle.setStroke((int) (previewWidth * 0.012f), ColorUtils.setAlphaComponent(drawParams.mPreviewTextColor, 60));
             keyPreviewView.setBackground(circle);
         }
 

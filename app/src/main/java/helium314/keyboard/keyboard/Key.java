@@ -45,6 +45,8 @@ public class Key implements Comparable<Key> {
 
     /** T9 directional codes: [up, down, left, right]. null if not a T9 key */
     @Nullable private final int[] mT9DirectionalCodes;
+    /** What a plain tap on a T9 key sends. KeyCode.NOT_SPECIFIED if not a T9 key. */
+    private final int mT9CenterCode;
 
     /** Label to display */
     private final String mLabel;
@@ -230,6 +232,7 @@ public class Key implements Comparable<Key> {
         mHitBox.set(x, y, x + width + 1, y + height);
         mKeyVisualAttributes = null;
         mT9DirectionalCodes = null;
+        mT9CenterCode = KeyCode.NOT_SPECIFIED;
 
         mHashCode = computeHashCode(this);
     }
@@ -1155,12 +1158,23 @@ public class Key implements Comparable<Key> {
                         : label;
             }
 
-            // Detect T9 key early so we can skip popup/hint generation
+            // Detect T9 key early so we can skip popup/hint generation. Content (letters,
+            // punctuation, etc.) is picked once here based on the current shift state - HeliBoard
+            // already fully rebuilds the keyboard (and every Key in it) on every shift-state
+            // change, so baking it in at construction keeps every downstream reader (rendering,
+            // touch handling) simple: they just read the Key's own fields, no shift-state
+            // checks of their own needed.
             int[] t9Codes = null;
+            int t9CenterCode = KeyCode.NOT_SPECIFIED;
             if (mLabel != null && mLabel.length() == 1) {
-                t9Codes = T9Mapping.INSTANCE.getDirectionalCodes(mLabel.charAt(0));
+                final boolean isShifted = params.mId.getElement().isAlphabetShifted();
+                t9Codes = T9Mapping.INSTANCE.getDirectionalCodes(mLabel.charAt(0), isShifted);
+                if (t9Codes != null) {
+                    t9CenterCode = T9Mapping.INSTANCE.getCenterCode(mLabel.charAt(0), isShifted);
+                }
             }
             mT9DirectionalCodes = t9Codes;
+            mT9CenterCode = t9CenterCode;
             final boolean isT9 = t9Codes != null;
 
             // popupKeys (skip for T9 keys)

@@ -2,21 +2,21 @@
   [
     { "label": " ", "width": 0.2 },
     { "type": "placeholder" },
-    { "label": " ", "width": 0.2 }
+    { "label": "delete", "width": 0.2 }
   ],
   [
-    { "label": " ", "width": 0.2 },
+    { "label": "!icon/undo|!code/-131", "width": 0.2 },
+    { "type": "placeholder" },
+    { "label": "!icon/redo|!code/-132", "width": 0.2 }
+  ],
+  [
+    { "label": "shift", "width": 0.2 },
     { "type": "placeholder" },
     { "label": " ", "width": 0.2 }
   ],
   [
-    { "label": " ", "width": 0.2 },
-    { "type": "placeholder" },
-    { "label": " ", "width": 0.2 }
-  ],
-  [
-    { "label": " ", "width": 0.2 },
+    { "label": "⌨", "width": 0.2 },
     { "label": "space", "width": 0.6 },
-    { "label": " ", "width": 0.2 }
+    { "label": "action", "width": 0.2, "groupId": -1 }
   ]
 ]

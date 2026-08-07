@@ -1237,11 +1237,15 @@ public final class PointerTracker implements PointerTrackerQueue.Element,
             return;
         }
 
-        setReleasedKeyGraphics(key, false);
         final PopupKeysPanel popupKeysPanel = sDrawingProxy.showPopupKeysKeyboard(key, this);
         if (popupKeysPanel == null) {
+            // No popup to show (e.g. space long-press with nothing configured for it) - the
+            // key is still actually being held, so don't revert its pressed graphics to look
+            // released. Previously this ran unconditionally before the null check, which made
+            // long-held keys with no popup (like space) visually "pop back up" while still down.
             return;
         }
+        setReleasedKeyGraphics(key, false);
         final int translatedX = popupKeysPanel.translateX(mLastX);
         final int translatedY = popupKeysPanel.translateY(mLastY);
         popupKeysPanel.onDownEvent(translatedX, translatedY, mPointerId, SystemClock.uptimeMillis());
@@ -1369,11 +1373,12 @@ public final class PointerTracker implements PointerTrackerQueue.Element,
             return;
         }
 
-        // T9 keys may tap to something other than their own digit (e.g. a letter), with the
-        // digit itself reachable via swipe instead - see T9Mapping.getCenterCode.
-        final String label = key.getLabel();
-        final int code = (key.isT9Key() && label != null && label.length() == 1)
-                ? T9Mapping.INSTANCE.getCenterCode(label.charAt(0))
+        // Prototyped T9 keys (digits with assigned content) tap to something other than their
+        // own digit (e.g. a letter), with the digit itself reachable via swipe instead - see
+        // T9Mapping.getCenterCode. Other T9-capable keys (e.g. the modes key, which only has
+        // swipe actions assigned) fall through to their own normal code on tap.
+        final int code = key.isT9Prototyped()
+                ? T9Mapping.INSTANCE.getCenterCode(key.getLabel().charAt(0))
                 : key.getCode();
         callListenerOnCodeInput(key, code, x, y, eventTime, false);
         callListenerOnRelease(key, code, false);

@@ -1,14 +1,29 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
-    SPDX-FileCopyrightText: Material Design Authors / Google LLC
-    SPDX-License-Identifier: Apache-2.0
+    Filled shift arrow + underline bar - locked (caps lock, double-tap) state.
+    Arrow is the same silhouette as sym_keyboard_shift_shifted_lxx.xml (Bootstrap Icons
+    "shift", MIT License, https://icons.getbootstrap.com/), scaled down and shifted up to
+    leave clear room for a rounded bar below it (the bar's width matches the arrow's own
+    base width, not glued to the bottom edge of the icon).
 -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="24dp"
     android:height="24dp"
-    android:viewportWidth="960"
-    android:viewportHeight="960">
+    android:viewportWidth="16"
+    android:viewportHeight="16">
+  <group
+      android:pivotX="8"
+      android:pivotY="8"
+      android:scaleX="0.72"
+      android:scaleY="0.72"
+      android:translateY="-1.2">
+    <path
+        android:fillColor="#FFF"
+        android:pathData="M7.27,2.047a1,1 0,0 1,1.46 0l6.345,6.77c0.6,0.638 0.146,1.683 -0.73,1.683H11.5v3a1,1 0,0 1,-1 1h-5a1,1 0,0 1,-1 -1v-3H1.654C0.78,10.5 0.326,9.455 0.924,8.816L7.27,2.047z"/>
+  </group>
   <path
-      android:fillColor="#FFF"
-      android:pathData="M240,720v-80h480v80L240,720ZM480,224 L720,464 664,520 480,336 296,520 240,464 480,224Z"/>
+      android:strokeColor="#FFF"
+      android:strokeWidth="1.6"
+      android:strokeLineCap="round"
+      android:pathData="M4.5,14 L11.5,14"/>
 </vector>

@@ -399,7 +399,10 @@ public class KeyboardView extends View {
         }
         path.close();
         paint.setStyle(Paint.Style.FILL);
-        paint.setColor(mColors.get(ColorType.KEY_PREVIEW_BACKGROUND));
+        // KEY_PREVIEW_BACKGROUND was too close to the key's own background under the dynamic
+        // Material You theme to read as an indicator. ACTION_KEY_BACKGROUND is the vivid accent
+        // normally reserved for the Enter key, so it reliably stands out against any theme.
+        paint.setColor(mColors.get(ColorType.ACTION_KEY_BACKGROUND));
         paint.setAlpha(255);
         canvas.drawPath(path, paint);
     }
@@ -593,12 +596,20 @@ public class KeyboardView extends View {
         final char digit = digitLabel.charAt(0);
         final int[] dirs = key.getT9DirectionalCodes(); // [up, down, left, right]
         final int centerCode = T9Mapping.INSTANCE.getCenterCode(digit);
-        final char[] candidates = { (char) centerCode, (char) dirs[0], (char) dirs[2], (char) dirs[3] };
+        // letters and punctuation both count; directions not yet assigned (NOT_SPECIFIED) don't
+        final int[] intCandidates = { centerCode, dirs[0], dirs[2], dirs[3] };
+        final char[] candidates = new char[intCandidates.length];
+        int candidateCount = 0;
+        for (int code : intCandidates) {
+            if (code == KeyCode.NOT_SPECIFIED) continue;
+            final char c = (char) code;
+            candidates[candidateCount++] = Character.isLetter(c) ? Character.toUpperCase(c) : c;
+        }
+        java.util.Arrays.sort(candidates, 0, candidateCount);
         final StringBuilder lettersBuilder = new StringBuilder();
-        java.util.Arrays.sort(candidates);
-        for (char c : candidates) {
-            if (Character.isLetter(c) && lettersBuilder.indexOf(String.valueOf(Character.toUpperCase(c))) < 0)
-                lettersBuilder.append(Character.toUpperCase(c));
+        for (int i = 0; i < candidateCount; i++) {
+            if (lettersBuilder.indexOf(String.valueOf(candidates[i])) < 0)
+                lettersBuilder.append(candidates[i]);
         }
         final String lettersLine = lettersBuilder.toString();
 
@@ -618,15 +629,15 @@ public class KeyboardView extends View {
             }
         }
         final float letterCharHeight = TypefaceUtils.getReferenceCharHeight(paint);
-        final float topBaseline = centerY - letterCharHeight * 0.15f;
+        final float topBaseline = centerY - letterCharHeight * 0.25f;
         if (!lettersLine.isEmpty())
             canvas.drawText(lettersLine, centerX, topBaseline, paint);
 
-        // Bottom line: digit, smaller/dimmer hint style.
+        // Bottom line: digit, smaller/dimmer hint style, with a clear gap below the letters.
         paint.setTextSize(key.selectHintTextSize(params) * hintFontSizeMultiplier * 0.85f);
         paint.setColor(key.selectHintTextColor(params));
         final float digitCharHeight = TypefaceUtils.getReferenceCharHeight(paint);
-        final float bottomBaseline = topBaseline + letterCharHeight * 0.65f + digitCharHeight * 0.65f;
+        final float bottomBaseline = topBaseline + letterCharHeight * 0.9f + digitCharHeight * 0.9f;
         canvas.drawText(digitLabel, centerX, bottomBaseline, paint);
         paint.clearShadowLayer();
     }

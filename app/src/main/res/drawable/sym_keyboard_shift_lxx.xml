@@ -1,18 +1,14 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
-    icon available in Android Studio
-    modified for rotation
-    SPDX-License-Identifier: Apache-2.0
+    Hollow/outline shift arrow - default (unshifted) state.
+    Source: Bootstrap Icons "shift" (bi-shift), MIT License, https://icons.getbootstrap.com/
 -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
-    android:height="24dp"
     android:width="24dp"
-    android:viewportHeight="24"
-    android:viewportWidth="24">
-    <group
-        android:translateX="24"
-        android:rotation="90">
-    <path android:fillColor="#FFF"
-        android:pathData="M15.41,16.59L10.83,12l4.58,-4.59L14,6l-6,6 6,6 1.41,-1.41z"/>
-    </group>
+    android:height="24dp"
+    android:viewportWidth="16"
+    android:viewportHeight="16">
+  <path
+      android:fillColor="#FFF"
+      android:pathData="M7.27,2.047a1,1 0,0 1,1.46 0l6.345,6.77c0.6,0.638 0.146,1.683 -0.73,1.683H11.5v3a1,1 0,0 1,-1 1h-5a1,1 0,0 1,-1 -1v-3H1.654C0.78,10.5 0.326,9.455 0.924,8.816L7.27,2.047zM14.346,9.5 8,2.731 1.654,9.5H4.5a1,1 0,0 1,1 1v3h5v-3a1,1 0,0 1,1 -1h2.846z"/>
 </vector>
