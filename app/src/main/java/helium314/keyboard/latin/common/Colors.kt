@@ -30,6 +30,7 @@ import helium314.keyboard.latin.utils.adjustLuminosityAndKeepAlpha
 import helium314.keyboard.latin.utils.brighten
 import helium314.keyboard.latin.utils.brightenOrDarken
 import helium314.keyboard.latin.utils.darken
+import helium314.keyboard.latin.utils.saturate
 import helium314.keyboard.latin.utils.isBrightColor
 import helium314.keyboard.latin.utils.isDarkColor
 import java.util.EnumMap
@@ -86,6 +87,11 @@ interface Colors {
 class DynamicColors(context: Context, override val themeStyle: String, override val hasKeyBorders: Boolean, private var keyboardBackground: Drawable? = null) : Colors {
 
     private val isNight = context.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK == Configuration.UI_MODE_NIGHT_YES
+    // system_neutral1 (used for normal key backgrounds, see getKeyBackground) has very low chroma
+    // by the Material You spec, which reads as washed-out/gray next to the more chromatic accent1/
+    // accent2 tones used for the action key (Enter, T9 plus key) and functional keys. Boost it so
+    // normal keys look appropriately saturated too - accent/functionalKey are untouched.
+    private val keyBackgroundSaturationBoost = 2.2f
 
     private val accent = getAccent(context)
     private val gesture = getGesture(context)
@@ -103,8 +109,11 @@ class DynamicColors(context: Context, override val themeStyle: String, override 
         else ContextCompat.getColor(context, android.R.color.system_accent1_600)
     private fun getBackground(context: Context) = if (isNight) ContextCompat.getColor(context, android.R.color.system_neutral1_900)
         else ContextCompat.getColor(context, android.R.color.system_neutral1_50)
-    private fun getKeyBackground(context: Context) = if (isNight) ContextCompat.getColor(context, android.R.color.system_neutral1_800)
-        else  ContextCompat.getColor(context, android.R.color.system_neutral1_0)
+    private fun getKeyBackground(context: Context) = saturate(
+        if (isNight) ContextCompat.getColor(context, android.R.color.system_neutral1_800)
+        else ContextCompat.getColor(context, android.R.color.system_neutral1_0),
+        keyBackgroundSaturationBoost
+    )
     private fun getFunctionalKey(context: Context) = if (isNight) ContextCompat.getColor(context, android.R.color.system_accent2_300)
         else ContextCompat.getColor(context, android.R.color.system_accent2_100)
     private fun getKeyText(context: Context) = if (isNight) ContextCompat.getColor(context, android.R.color.system_neutral1_50)

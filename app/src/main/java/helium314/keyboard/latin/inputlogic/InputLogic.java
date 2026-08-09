@@ -108,6 +108,14 @@ public final class InputLogic {
     /* package */ final WordComposer mWordComposer;
     public final RichInputConnection mConnection;
     private final RecapitalizeStatus mRecapitalizeStatus = new RecapitalizeStatus();
+    // Set right before a shift+space-drag gesture releases shift, so the SHIFT key event that
+    // follows doesn't cycle the case of the selection that drag just made - see
+    // KeyboardState.markShiftConsumedByDragSelect and handleFunctionalEvent's SHIFT case.
+    private boolean mSuppressNextRecapitalization = false;
+
+    public void suppressNextRecapitalization() {
+        mSuppressNextRecapitalization = true;
+    }
 
     private int mDeleteCount;
     private long mLastKeyTime;
@@ -737,7 +745,11 @@ public final class InputLogic {
                         break;
                     }
                 }
-                performRecapitalization(sv);
+                if (mSuppressNextRecapitalization) {
+                    mSuppressNextRecapitalization = false;
+                } else {
+                    performRecapitalization(sv);
+                }
                 inputTransaction.requireShiftUpdate(InputTransaction.SHIFT_UPDATE_NOW);
                 inputTransaction.setRequiresUpdateSuggestions();
                 if (mSpaceState == SpaceState.PHANTOM && sv.mShiftRemovesAutospace)

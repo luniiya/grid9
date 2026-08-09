@@ -439,6 +439,11 @@ class KeyboardActionListenerImpl(private val latinIME: LatinIME, private val inp
             }
             inputLogic.finishInput()
             connection.setSelection(minOf(selectionAnchor, newPosition), maxOf(selectionAnchor, newPosition))
+            // Shift is being held as a selection modifier here, not for "shift + a letter" - make
+            // sure releasing it snaps back to whatever was active before the press instead of
+            // un-shifting/recapitalizing the selection we just made (see AGENTS.md).
+            keyboardSwitcher.markShiftConsumedByDragSelect()
+            inputLogic.suppressNextRecapitalization()
             return true
         }
         selectionAnchor = -1

@@ -264,6 +264,11 @@ public final class KeyboardSwitcher implements KeyboardState.SwitchActions {
         return mState.isShiftKeyHeld();
     }
 
+    // See KeyboardState.markShiftConsumedByDragSelect.
+    public void markShiftConsumedByDragSelect() {
+        mState.markShiftConsumedByDragSelect();
+    }
+
     // Implements {@link KeyboardState.SwitchActions}.
     @Override
     public void setAlphabetKeyboard(@NonNull ShiftMode shiftMode) {

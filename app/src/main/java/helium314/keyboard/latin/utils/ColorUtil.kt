@@ -47,6 +47,17 @@ fun adjustLuminosityAndKeepAlpha(@ColorInt color: Int, amount: Float): Int {
     return Color.argb(alpha, Color.red(newColor), Color.green(newColor), Color.blue(newColor))
 }
 
+/** multiplies the HSL saturation of [color] by [factor], clamped to a valid range; keeps alpha */
+@ColorInt
+fun saturate(@ColorInt color: Int, factor: Float): Int {
+    val alpha = Color.alpha(color)
+    val hsl = FloatArray(3)
+    ColorUtils.colorToHSL(color, hsl)
+    hsl[1] = (hsl[1] * factor).coerceIn(0f, 1f)
+    val newColor = ColorUtils.HSLToColor(hsl)
+    return Color.argb(alpha, Color.red(newColor), Color.green(newColor), Color.blue(newColor))
+}
+
 @ColorInt
 fun brighten(@ColorInt color: Int) =
     if (Color.red(color) < 20 && Color.green(color) < 15 && Color.blue(color) < 25)

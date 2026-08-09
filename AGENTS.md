@@ -159,6 +159,45 @@ working unmodified.
   additional-subtype extra value), so this collision shouldn't matter in practice, but don't
   assume "locale already has a `t9` resource subtype" means "already using our T9 layout."
 
+## Shift+drag-select shouldn't touch shift/caps state
+Holding shift while doing the space-drag gesture extends a selection (see
+`KeyboardActionListenerImpl.onMoveCursorHorizontally`). Shift being *held* during this is
+normally indistinguishable from a normal "shift + a letter" chord (`KeyboardState`'s
+`ModifierKeyState.CHORDING`), which on release un-shifts and - separately - `InputLogic.java`'s
+`handleFunctionalEvent` SHIFT case always calls `performRecapitalization()` if a selection
+exists, cycling its case. Both fire for a shift-drag-select release too, which is wrong (the user
+just wanted to select, not capitalize/recapitalize). Fixed by marking the hold the moment a drag
+actually extends a selection (`KeyboardState.markShiftConsumedByDragSelect` +
+`InputLogic.suppressNextRecapitalization`, both called from that one spot in
+`KeyboardActionListenerImpl.kt`): on release, `KeyboardState.onReleaseShift` checks that mark and,
+if set, skips the normal chord-release logic entirely and calls the existing
+`restorePreviousShiftMode()` instead - snapping back to whatever was active *before* the press,
+as if it never happened. Visual feedback during the hold (shift shows pressed/shifted) is
+unaffected - this only changes what happens at release.
+
+## Material You (Dynamic theme) key saturation
+Normal keys (letters/digits/T9 digits/esc) looked washed-out/gray in the Dynamic (Material You,
+wallpaper-driven) theme compared to Android's own default keyboard, while Enter and the T9
+bottom-left plus/modes key already looked fine. Root cause: `Colors.kt`'s `DynamicColors` class
+sources different key types from different Material You tonal families, which have very different
+built-in chroma by spec - normal keys use `system_neutral1_*` (near-zero chroma, hence
+washed-out), functional keys (backspace etc.) use `system_accent2_*` (more chroma), and the action
+key (Enter + T9 plus key, both `BACKGROUND_TYPE_ACTION` - see `TextKeyData.kt`'s
+`getDefaultBackground`, which explicitly routes the T9 face-icon key to Action styling to match
+Enter) uses `system_accent1_*` (most chroma). Fixed by boosting only the neutral-sourced value:
+`getKeyBackground()` now wraps its result in the new `saturate(color, factor)` helper
+(`ColorUtil.kt`, HSL-based, multiplies the saturation channel and clamps), controlled by
+`keyBackgroundSaturationBoost` in `DynamicColors`. Wrapping inside the `get*` function (rather than
+saturating the field after assignment) keeps `haveColorsChanged()` correct for free, since it
+just re-calls the same function to diff against. Everything that derives from `keyBackground`
+(`adjustedKeyBackground`/`doubleAdjustedKeyBackground` via `brighten()`, which only touches
+lightness so saturation carries through; `spaceBar`, which is literally `getKeyBackground(context)`
+again; and the night-mode fallback where functional-key idle color and `EMOJI_SEARCH_BACKGROUND`
+reuse `doubleAdjustedKeyBackground`) picks up the boost automatically. `accent`/`getAccent()` and
+`functionalKey`/`getFunctionalKey()` are untouched, so Enter, the T9 plus key, and day-mode
+functional keys are unaffected. Scoped to `DynamicColors` only - the static `DefaultColors`
+light/dark themes don't use Material You palettes and weren't part of the complaint.
+
 ## Testing
 **The user handles ALL interactive testing on the emulator/device themselves.** This has been stated multiple times and is not a soft preference — do not simulate taps/swipes via `adb shell input tap`/`input swipe` to check whether a feature "works" from the user's perspective, and do not treat a screenshot you took as verification (the user has explicitly flagged the screenshot-reading tool as unreliable for this project). It is fine, and often necessary for real debugging, to use `adb logcat` and to add/read targeted `Log.d` statements to trace *why* something is happening internally (this has found real bugs, e.g. the `UniqueKeysCache` equals/hashCode bug) — that's backend investigation, not UX verification, and is welcome. But the actual "does this look/feel right" call is always the user's, on real hardware/emulator interaction, not something to substitute with a synthetic tap sequence or a self-authored screenshot review. When in doubt, add logging and ask the user to trigger the interaction themselves, then read the logs afterward.
 

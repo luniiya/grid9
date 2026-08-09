@@ -66,14 +66,17 @@ class KeyboardState(private val switchActions: SwitchActions) {
     // shift+space-drag = extend selection (see KeyboardActionListenerImpl.onMoveCursorHorizontally).
     val isShiftKeyHeld get() = shiftKeyState != ModifierKeyState.RELEASED
 
-    /** Un-does the chording transition caused by another finger going down while shift is held
-     *  (see onPressKey), for cases where that finger's gesture turned out to be something that
-     *  shouldn't count as "shift + a letter" at all - e.g. shift-held-for-drag-selection. Drops
-     *  shiftKeyState back to PRESSING (still visually held, since the finger is still down) so
-     *  onReleaseShift takes its normal single-key-release path instead of the CHORDING path
-     *  (which un-shifts / recalculates auto-caps as if a capital letter had just been typed). */
-    fun cancelShiftChord() {
-        if (shiftKeyState == ModifierKeyState.CHORDING) shiftKeyState = ModifierKeyState.PRESSING
+    // Set when a shift+space-drag selection actually extends the selection while shift is
+    // chording (see markShiftConsumedByDragSelect). Visual feedback during the hold is
+    // untouched (shift still shows shifted/pressed like any normal chord) - this only changes
+    // what happens on *release*: instead of the normal chord-release logic (un-shift, trigger
+    // recapitalization of whatever's now selected), we just snap straight back to whatever
+    // shift mode was active before the press, as if it never happened functionally. See
+    // onReleaseShift and InputLogic.suppressNextRecapitalization.
+    private var shiftConsumedByDragSelect = false
+
+    fun markShiftConsumedByDragSelect() {
+        if (shiftKeyState == ModifierKeyState.CHORDING) shiftConsumedByDragSelect = true
     }
 
     private var symbolKeyState = ModifierKeyState.RELEASED
@@ -423,6 +426,15 @@ class KeyboardState(private val switchActions: SwitchActions) {
             if (isInDoubleTapShiftKey) {
                 // Double tap shift key has been handled in {@link #onPressShift}
                 isInDoubleTapShiftKey = false
+                return
+            }
+            if (shiftKeyState == ModifierKeyState.CHORDING && shiftConsumedByDragSelect) {
+                // This hold was used for a shift+drag selection, not "shift + a letter" - snap
+                // straight back to whatever was active before the press, skipping the normal
+                // chord-release logic entirely (no un-shift-to-UNSHIFT, no shift-state update
+                // request - see markShiftConsumedByDragSelect's doc comment).
+                shiftConsumedByDragSelect = false
+                restorePreviousShiftMode()
                 return
             }
             if (shiftKeyState == ModifierKeyState.CHORDING) {
