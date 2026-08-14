@@ -117,7 +117,10 @@ private fun loadEmojiDefaultVersionsAndPopupSpecs(context: Context, category2Emo
             // adjust PEOPLE_AND_BODY if we have a non-yellow default skin tone
             // find the line containing the skin tone, and swap with first
             val foundIndex = split.indexOfFirst { it.contains(defaultSkinTone!!) }
-            if (foundIndex > 0) {
+            // only swap in the skin-tone variant if it's actually supported - otherwise the key
+            // would silently vanish from the grid entirely instead of falling back to the plain/
+            // yellow version, since parseEmojiKeyNew() filters on the post-swap default
+            if (foundIndex > 0 && !SupportedEmojis.isUnsupported(split[foundIndex])) {
                 emojiDefaultVersions[split[0]] = split[foundIndex]
                 emojiNeutralVersions[split[foundIndex]] = split[0]
                 split = split.toMutableList()

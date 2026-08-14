@@ -91,7 +91,9 @@ fun AppearanceScreen(
         Settings.PREF_EMOJI_FONT_SCALE,
         if (prefs.getFloat(Settings.PREF_EMOJI_FONT_SCALE, Defaults.PREF_EMOJI_FONT_SCALE) != 1f)
             Settings.PREF_EMOJI_KEY_FIT else null,
-        if (prefs.getInt(Settings.PREF_EMOJI_MAX_SDK, 0) >= 24)
+        // Fitzpatrick skin-tone modifiers have been supported since Android 7.0/API 24
+        // regardless of any per-emoji glyph detection
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N)
             Settings.PREF_EMOJI_SKIN_TONE else null,
     )
     SearchSettingsScreen(

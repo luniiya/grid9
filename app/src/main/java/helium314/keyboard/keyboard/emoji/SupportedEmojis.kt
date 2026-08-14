@@ -2,42 +2,41 @@
 package helium314.keyboard.keyboard.emoji
 
 import android.content.Context
-import android.graphics.Paint
-import android.os.Build
-import androidx.core.content.edit
-import helium314.keyboard.keyboard.KeyboardTypeface
-import helium314.keyboard.latin.settings.Settings
-import helium314.keyboard.latin.utils.prefs
+import androidx.emoji2.bundled.BundledEmojiCompatConfig
+import androidx.emoji2.text.EmojiCompat
+import java.util.concurrent.Executors
 
+// Previously this determined support by probing every emoji against the active font with
+// Paint.hasGlyph() once, then caching a single "max Android SDK tier" number in prefs forever -
+// which never got re-checked (stale on font/app updates) and was known to under-detect complex
+// ZWJ sequences (couples/families/profession+gender+skin-tone combos), silently hiding a lot of
+// otherwise-fine emoji. EmojiCompat replaces both problems: getEmojiMatch() is a proper per-
+// sequence check against real Unicode metadata (bundled offline via emoji2-bundled - grid9 has no
+// Play Services/INTERNET dependency anywhere, so the downloadable-font variant isn't an option),
+// evaluated on demand instead of cached forever.
 object SupportedEmojis {
-    private val unsupportedEmojis = hashSetOf<String>()
 
     fun load(context: Context) {
-        determineMaxSdk(context)
-        val maxSdk = context.prefs().getInt(Settings.PREF_EMOJI_MAX_SDK, 0)
-        unsupportedEmojis.clear()
-        context.assets.open("emoji/minApi.txt").reader().readLines().forEach {
-            val s = it.split(" ")
-            val minApi = s.first().toInt()
-            if (minApi > maxSdk)
-                unsupportedEmojis.addAll(s.drop(1))
+        if (!EmojiCompat.isConfigured()) {
+            // no-op if the emoji2 androidx.startup auto-initializer already configured it first;
+            // this is just a safety net in case that provider gets stripped somehow. Uses the
+            // (Context, Executor) overload since the plain-Context one is deprecated in 1.6.0.
+            EmojiCompat.init(BundledEmojiCompatConfig(context.applicationContext, Executors.newSingleThreadExecutor()))
         }
     }
 
-    private fun determineMaxSdk(context: Context) {
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.M) return
-        if (context.prefs().contains(Settings.PREF_EMOJI_MAX_SDK)) return
-        val paint = Paint()
-        (KeyboardTypeface.emojiTypeface() ?: KeyboardTypeface.customTypeface())
-            ?.let { paint.setTypeface(it) }
-        val maxApi = context.assets.open("emoji/minApi.txt").reader().readLines().maxOf {
-            val s = it.split(" ")
-            val supported = paint.hasGlyph(s[1])
-            if (supported) s.first().toInt() else 0
+    fun isUnsupported(emoji: String): Boolean {
+        val compat = try {
+            EmojiCompat.get()
+        } catch (e: IllegalStateException) {
+            return false // not initialized yet: don't hide everything, assume supported
         }
-        val newMax = maxApi.coerceAtLeast(Build.VERSION.SDK_INT)
-        context.prefs().edit { putInt(Settings.PREF_EMOJI_MAX_SDK, newMax) }
+        if (compat.loadState != EmojiCompat.LOAD_STATE_SUCCEEDED)
+            return false // metadata still loading: same reasoning as above
+        // we only render via the system font (see KeyboardView/KeyboardTypeface), not through
+        // EmojiCompat's own replacement glyphs, so EMOJI_FALLBACK (compat font supports it, but
+        // the system font doesn't) must count as unsupported too - only EMOJI_SUPPORTED means the
+        // system font can actually draw it
+        return compat.getEmojiMatch(emoji, Int.MAX_VALUE) != EmojiCompat.EMOJI_SUPPORTED
     }
-
-    fun isUnsupported(emoji: String) = emoji in unsupportedEmojis
 }
