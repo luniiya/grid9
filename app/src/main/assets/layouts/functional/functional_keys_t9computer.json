@@ -7,12 +7,13 @@
   [
     { "label": "tab", "width": 0.2 },
     { "type": "placeholder" },
-    { "label": "alt", "width": 0.2 }
+    { "label": "ctrl", "width": 0.1, "labelFlags": 49152 },
+    { "label": "alt", "width": 0.1, "labelFlags": 49152 }
   ],
   [
     { "label": "shift", "width": 0.2 },
     { "type": "placeholder" },
-    { "label": "ctrl", "width": 0.2 }
+    { "label": ":", "width": 0.2 }
   ],
   [
     { "label": "⌨", "width": 0.2 },

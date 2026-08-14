@@ -4,6 +4,7 @@ package helium314.keyboard.keyboard.emoji
 import android.content.Context
 import androidx.emoji2.bundled.BundledEmojiCompatConfig
 import androidx.emoji2.text.EmojiCompat
+import helium314.keyboard.latin.common.isEmoji
 import java.util.concurrent.Executors
 
 // Previously this determined support by probing every emoji against the active font with
@@ -26,6 +27,13 @@ object SupportedEmojis {
     }
 
     fun isUnsupported(emoji: String): Boolean {
+        // callers also pass non-emoji sentinel strings through here (e.g. EmojiParser's
+        // RECENTS_TEMPLATE_KEY_CODE_0/_1 placeholder keys, plain "0"/"1"), which were always a
+        // safe no-op under the old minApi.txt-membership check (they'd never be a match, so
+        // "unsupported" was always false for them) - EmojiCompat, unlike that check, will
+        // correctly but unhelpfully say a plain digit isn't a supported emoji at all, so guard
+        // here rather than filtering out keys/placeholders that were never emoji to begin with
+        if (!isEmoji(emoji)) return false
         val compat = try {
             EmojiCompat.get()
         } catch (e: IllegalStateException) {

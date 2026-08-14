@@ -12,7 +12,7 @@
   [
     { "label": "shift", "width": 0.2 },
     { "type": "placeholder" },
-    { "label": " ", "width": 0.2 }
+    { "label": ":", "width": 0.2 }
   ],
   [
     { "label": "⌨", "width": 0.2 },

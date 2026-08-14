@@ -72,6 +72,9 @@ object T9Mapping {
         // T9 layout (grid9's own Latin Normal/Latin Computer/etc, NOT Android's system IME/
         // language switcher - see KeyCode.T9_NEXT_LAYOUT), right=clipboard history. Left unused.
         '⌨' to intArrayOf(KeyCode.T9_NEXT_LAYOUT, KeyCode.T9_PREV_LAYOUT, KeyCode.NOT_SPECIFIED, KeyCode.CLIPBOARD),
+        // Symbol key at the same spot on every Latin T9 layout (functional_keys_t9*.json, 3rd
+        // row right side): center=- up=+ left=/ right=° down=:
+        ':' to intArrayOf('+'.code, ':'.code, '/'.code, '°'.code),
     )
 
     /**
@@ -90,6 +93,7 @@ object T9Mapping {
         '8' to 'u'.code,
         '9' to 'y'.code,
         '⌨' to KeyCode.EMOJI,
+        ':' to '-'.code,
     )
 
     // Shifted state - currently just the uppercase equivalents of the letter keys, everything
@@ -108,6 +112,8 @@ object T9Mapping {
         '9' to intArrayOf(','.code, '9'.code, 'Z'.code, '.'.code),
         '0' to intArrayOf('+'.code, '0'.code, ' '.code, '-'.code),
         '⌨' to intArrayOf(KeyCode.T9_NEXT_LAYOUT, KeyCode.T9_PREV_LAYOUT, KeyCode.NOT_SPECIFIED, KeyCode.CLIPBOARD),
+        // shifted: center=_ up=× left=\ right=| down=;
+        ':' to intArrayOf('×'.code, ';'.code, '\\'.code, '|'.code),
     )
 
     private val CENTER_OVERRIDES_SHIFTED = mapOf(
@@ -121,6 +127,7 @@ object T9Mapping {
         '8' to 'U'.code,
         '9' to 'Y'.code,
         '⌨' to KeyCode.EMOJI,
+        ':' to '_'.code,
     )
 
     fun getDirectionalCodes(label: Char, shifted: Boolean = false): IntArray? {

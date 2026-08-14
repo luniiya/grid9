@@ -669,12 +669,19 @@ public class KeyboardView extends View {
         if (!lettersLine.isEmpty())
             canvas.drawText(lettersLine, centerX, topBaseline, paint);
 
-        // Bottom line: digit, smaller/dimmer hint style, with a clear gap below the letters.
+        // Bottom line: the key's down/bottom direction content, smaller/dimmer hint style, with
+        // a clear gap below the letters. Derived from dirs[1] (not the static digitLabel) so it
+        // reflects the actual current-shift-state down mapping - for digit keys this is always
+        // the digit itself either way (by design, see MAPPING's comment), but keys whose bottom
+        // content legitimately differs between shift states (e.g. the "-/+°" symbol key, down
+        // is ':' unshifted but ';' shifted) now render correctly too.
+        final String bottomLine = dirs[1] == KeyCode.NOT_SPECIFIED ? digitLabel
+                : String.valueOf(T9Mapping.INSTANCE.toDisplayChar(dirs[1]));
         paint.setTextSize(key.selectHintTextSize(params) * hintFontSizeMultiplier * 0.85f);
         paint.setColor(key.selectHintTextColor(params));
         final float digitCharHeight = TypefaceUtils.getReferenceCharHeight(paint);
         final float bottomBaseline = topBaseline + letterCharHeight * 0.9f + digitCharHeight * 0.9f;
-        canvas.drawText(digitLabel, centerX, bottomBaseline, paint);
+        canvas.drawText(bottomLine, centerX, bottomBaseline, paint);
         paint.clearShadowLayer();
     }
 
