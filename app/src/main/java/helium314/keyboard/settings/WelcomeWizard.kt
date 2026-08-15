@@ -49,6 +49,7 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import helium314.keyboard.latin.R
 import helium314.keyboard.latin.utils.JniUtils
+import helium314.keyboard.latin.utils.NextScreenIcon
 import helium314.keyboard.latin.utils.Theme
 import helium314.keyboard.latin.utils.UncachedInputMethodManagerUtils
 import helium314.keyboard.latin.utils.previewDark
@@ -144,7 +145,7 @@ private fun WelcomeStep(appName: String, onGetStarted: () -> Unit) {
             modifier = Modifier
                 .align(Alignment.BottomEnd)
                 .padding(24.dp),
-            icon = { Icon(painterResource(R.drawable.ic_arrow_right), null) },
+            icon = { NextScreenIcon() },
             text = { Text(stringResource(R.string.setup_start_action)) },
         )
     }
