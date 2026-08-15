@@ -21,6 +21,7 @@ object T9Mapping {
     private const val COMBINING_GRAVE = 0x0300
     private const val COMBINING_ACUTE = 0x0301
     private const val COMBINING_CIRCUMFLEX = 0x0302
+    private const val COMBINING_TILDE = 0x0303
 
     // Standalone (spacing) display glyphs for the combining marks above - only for showing on
     // the key face/preview, since drawing a bare combining mark alone looks broken/invisible.
@@ -29,6 +30,7 @@ object T9Mapping {
         COMBINING_GRAVE to 'ˋ',      // ˋ MODIFIER LETTER GRAVE ACCENT
         COMBINING_ACUTE to '´',      // ´ ACUTE ACCENT
         COMBINING_CIRCUMFLEX to 'ˆ', // ˆ MODIFIER LETTER CIRCUMFLEX ACCENT
+        COMBINING_TILDE to '~',      // standalone tilde, for é/è/ê-style key face display
     )
 
     // Same idea as COMBINING_DISPLAY_GLYPH above, but for action codes (emoji picker, clipboard,
@@ -49,20 +51,25 @@ object T9Mapping {
     // Letter keys (7): 1=ABCD 3=EFGH 4=IJKL 6=MNOP 7=QRST 8=UVWX 9=YZ,.
     // Key 9 is a special case (only Y/Z left after the other 6 took 4 each): center=Y, left=Z,
     // up=comma, right=period.
-    // Key 5: punctuation - center=? up=! left=( right=). Shifted: left=[ right=] instead.
+    // Key 5: punctuation - center=? up== left=( right=). Shifted: center=¿ up=≠ left=[ right=]
+    // instead.
     // Key 2: accent dead-keys - up=circumflex, left=acute, right=grave, center='/" (see
-    // CENTER_OVERRIDES). These aren't the accent characters themselves - they're Unicode
-    // COMBINING diacritical marks, which KeyboardActionListenerImpl.onCodeInput already
-    // auto-detects (any code in `combiningRange`) and routes through the existing
-    // DeadKeyCombiner: press the accent, then a letter, and they combine into e.g. é/è/ê. This
-    // reuses HeliBoard's real dead-key system, not something built from scratch for T9.
+    // CENTER_OVERRIDES). Shifted swaps in a 4th accent instead of duplicating unshifted: up=
+    // tilde (for ñ/ã/õ), left={, right=}. These direction values aren't the accent characters
+    // themselves - they're Unicode COMBINING diacritical marks, which
+    // KeyboardActionListenerImpl.onCodeInput already auto-detects (any code in
+    // `combiningRange`) and routes through the existing DeadKeyCombiner: press the accent, then
+    // a letter, and they combine into e.g. é/è/ê/ñ. This reuses HeliBoard's real dead-key
+    // system, not something built from scratch for T9.
     // Key 0 is not part of the 3x3 grid.
+    // Digit keys' bottom/down slot is the digit itself while unshifted, but a symbol while
+    // shifted (1!, 2@, 3#, 4$, 5%, 6€, 7&, 8*, 9¥) - see MAPPING_SHIFTED below.
     val MAPPING = mapOf(
         '1' to intArrayOf('c'.code, '1'.code, 'b'.code, 'd'.code),
         '2' to intArrayOf(COMBINING_CIRCUMFLEX, '2'.code, COMBINING_ACUTE, COMBINING_GRAVE),
         '3' to intArrayOf('g'.code, '3'.code, 'f'.code, 'h'.code),
         '4' to intArrayOf('k'.code, '4'.code, 'j'.code, 'l'.code),
-        '5' to intArrayOf('!'.code, '5'.code, '('.code, ')'.code),
+        '5' to intArrayOf('='.code, '5'.code, '('.code, ')'.code),
         '6' to intArrayOf('o'.code, '6'.code, 'n'.code, 'p'.code),
         '7' to intArrayOf('s'.code, '7'.code, 'r'.code, 't'.code),
         '8' to intArrayOf('w'.code, '8'.code, 'v'.code, 'x'.code),
@@ -101,15 +108,18 @@ object T9Mapping {
     // unshifted tables above whenever specific keys need different (not just cased) content
     // while shifted.
     val MAPPING_SHIFTED = mapOf(
-        '1' to intArrayOf('C'.code, '1'.code, 'B'.code, 'D'.code),
-        '2' to intArrayOf(COMBINING_CIRCUMFLEX, '2'.code, COMBINING_ACUTE, COMBINING_GRAVE),
-        '3' to intArrayOf('G'.code, '3'.code, 'F'.code, 'H'.code),
-        '4' to intArrayOf('K'.code, '4'.code, 'J'.code, 'L'.code),
-        '5' to intArrayOf('!'.code, '5'.code, '['.code, ']'.code), // brackets instead of parens while shifted
-        '6' to intArrayOf('O'.code, '6'.code, 'N'.code, 'P'.code),
-        '7' to intArrayOf('S'.code, '7'.code, 'R'.code, 'T'.code),
-        '8' to intArrayOf('W'.code, '8'.code, 'V'.code, 'X'.code),
-        '9' to intArrayOf(','.code, '9'.code, 'Z'.code, '.'.code),
+        // down/bottom becomes a symbol instead of the digit while shifted (see comment above
+        // MAPPING) - everything else about the letter keys (1,3,4,6,7,8) stays plain uppercase
+        '1' to intArrayOf('C'.code, '!'.code, 'B'.code, 'D'.code),
+        // up=tilde (new 4th accent), left={, right=} - center stays " via CENTER_OVERRIDES_SHIFTED
+        '2' to intArrayOf(COMBINING_TILDE, '@'.code, '{'.code, '}'.code),
+        '3' to intArrayOf('G'.code, '#'.code, 'F'.code, 'H'.code),
+        '4' to intArrayOf('K'.code, '$'.code, 'J'.code, 'L'.code),
+        '5' to intArrayOf('≠'.code, '%'.code, '['.code, ']'.code), // brackets instead of parens while shifted
+        '6' to intArrayOf('O'.code, '€'.code, 'N'.code, 'P'.code),
+        '7' to intArrayOf('S'.code, '&'.code, 'R'.code, 'T'.code),
+        '8' to intArrayOf('W'.code, '*'.code, 'V'.code, 'X'.code),
+        '9' to intArrayOf('<'.code, '¥'.code, 'Z'.code, '>'.code), // comma/period become </> while shifted
         '0' to intArrayOf('+'.code, '0'.code, ' '.code, '-'.code),
         '⌨' to intArrayOf(KeyCode.T9_NEXT_LAYOUT, KeyCode.T9_PREV_LAYOUT, KeyCode.NOT_SPECIFIED, KeyCode.CLIPBOARD),
         // shifted: center=_ up=× left=\ right=| down=;
@@ -121,7 +131,7 @@ object T9Mapping {
         '2' to '"'.code, // apostrophe becomes a double-quote while shifted
         '3' to 'E'.code,
         '4' to 'I'.code,
-        '5' to '?'.code,
+        '5' to '¿'.code,
         '6' to 'M'.code,
         '7' to 'Q'.code,
         '8' to 'U'.code,
